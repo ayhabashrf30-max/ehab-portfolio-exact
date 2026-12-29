@@ -71,10 +71,15 @@ function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase
  const maxVisits=Math.max(1,...w.days.map(x=>x.visits));
  const maxHour=Math.max(1,...Object.values(d.hours||{}));
  const scrollSessions=(d.scroll&&d.scroll.sessions)||0;
- const events=(d.events||[]).filter(e=>match(e.label)||match(e.section)||match(e.source)||match(e.geo)||match(ar(e.device))).slice(0,30);
+ const events=(d.events||[]).filter(e=>match(e.label)||match(e.section)||match(e.source)||match(e.geo)||match(ar(e.device))||(e.kom&&match('الكوم الطويل'))||(e.kfs&&match('كفر الشيخ'))).slice(0,30);
  $('app').innerHTML=`${d.persistent?'':'<div class="card warn">⚠️ التخزين مؤقت حاليًا لحد ما نربط Vercel KV / Upstash، الأرقام ممكن تتصفر.</div>'}
 <div class="grid"><div class="card"><div class="num">${d.uniqueVisitors||0}</div>👥 عدد الزوار<br><small>كل جهاز بيتحسب مرة واحدة بس، حتى لو دخل تاني</small></div>
 <div class="card"><div class="num">${d.totals.pageview||0}</div>إجمالي الزيارات<br><small>كل دخلة بتتحسب</small></div></div>
+<div class="card"><small>🤖 فلتر البوتات شغال: الأرقام دي ناس حقيقية بس. اتستبعد <b>${d.botVisits||0}</b> زيارة بوت/معاينة رابط لحد دلوقتي (${d.botsToday||0} النهاردة) ومش محسوبة في أي رقم فوق.</small></div>
+<div class="card"><h2>📍 زوار الكوم الطويل وكفر الشيخ</h2><div class="grid">
+<div class="card"><div class="num">${d.komVisitors||0}</div>🏠 زوار الكوم الطويل<br><small>${d.komVisits||0} زيارة • النهاردة ${d.komVisitorsToday||0} زائر (${d.komVisitsToday||0} زيارة) • ${d.komPct||0}% من كل الزوار</small></div>
+<div class="card"><div class="num">${d.kfsVisitors||0}</div>🗺️ زوار كفر الشيخ<br><small>${d.kfsVisits||0} زيارة • النهاردة ${d.kfsVisitorsToday||0} زائر (${d.kfsVisitsToday||0} زيارة) • ${d.kfsPct||0}% من كل الزوار</small></div></div>
+<small>كل جهاز بيتحسب زائر واحد بس حتى لو دخل تاني. المكان تقريبي من شبكة الزائر (مش GPS): الكوم الطويل بتتحسب لو اسم المدينة مطابق أو الموقع التقريبي في حدود ${d.komRadiusKm||15} كم منها، فممكن تشمل قرى/مدن قريبة وممكن زائر منها ما يظهرش لو شبكته مسجلاه في مدينة تانية. كفر الشيخ بتتحسب من محافظة الزائر. العدّ بيبدأ من نشر التحديث ده.</small></div>
 <div class="grid"><div class="card"><div class="num">${d.uniqueToday||0}</div>زوار النهاردة<br><small>${d.visitsToday||0} زيارة</small></div>
 <div class="card"><div class="num">${d.uniqueYesterday||0}</div>زوار امبارح<br><small>${d.visitsYesterday||0} زيارة</small></div></div>
 <div class="grid"><div class="card"><div class="num">${d.newVisitors||0}</div>🆕 زوار جداد<br><small>أول مرة يدخلوا</small></div>
@@ -125,7 +130,7 @@ function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase
 <div class="card"><h2>المشاريع اللي اتضغطت</h2><table>${rows(d.projects)}</table></div>
 <div class="card"><h2>ضغطوا على إيه؟</h2><table>${rows(Object.fromEntries(Object.entries(d.clicks||{}).filter(([k])=>match(k))))}</table></div>
 <div class="card"><h2>الأقسام اللي شافوها</h2><table>${rows(d.sections)}</table></div>
-<div class="card"><h2>آخر الأحداث ${q?'(نتائج البحث)':''}</h2><table>${events.map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)} ${e.newVisitor?'<span class="badge">جديد</span>':''}${e.whatsapp?'<span class="badge">واتساب</span>':''}</td><td>${esc(e.project||e.label||e.section||'')}</td><td>${ar(e.device)}</td><td>${esc(ar(e.source||e.referrer||''))}</td><td>${esc(e.geo&&e.geo!=='unknown'?e.geo:'')}</td></tr>`).join('')||'<tr><td>مفيش نتائج</td></tr>'}</table></div>`;
+<div class="card"><h2>آخر الأحداث ${q?'(نتائج البحث)':''}</h2><table>${events.map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)} ${e.newVisitor?'<span class="badge">جديد</span>':''}${e.whatsapp?'<span class="badge">واتساب</span>':''}${e.kom?'<span class="badge">📍 الكوم الطويل</span>':e.kfs?'<span class="badge">كفر الشيخ</span>':''}</td><td>${esc(e.project||e.label||e.section||'')}</td><td>${ar(e.device)}</td><td>${esc(ar(e.source||e.referrer||''))}</td><td>${esc(e.geo&&e.geo!=='unknown'?e.geo:'')}</td></tr>`).join('')||'<tr><td>مفيش نتائج</td></tr>'}</table></div>`;
 }
 function reportText(){const d=D,w=d.week||{};
  return `📊 تقرير بروتفوليو إيهاب — ${new Date().toLocaleString('ar-EG')}
@@ -139,7 +144,7 @@ function reportText(){const d=D,w=d.week||{};
 🕐 وقت الذروة: ${d.peakHour?hourAr(d.peakHour.hour):'—'}
 ⏱️ متوسط البقاء: ${dur(d.avgDurationSec)} • 🚪 الارتداد: ${d.bouncePct}%
 💬 ضغطوا واتساب: ${d.whatsappPct}% • 🎯 التحويل: ${d.conversionPct}%
-🔳 زوار QR: ${d.qrVisitors} • ⬇️ وصلوا للآخر: ${d.bottomVisitors} (${d.bottomPct}%)`;}
+🏠 زوار الكوم الطويل: ${d.komVisitors||0} (${d.komVisits||0} زيارة) • 🗺️ زوار كفر الشيخ: ${d.kfsVisitors||0} (${d.kfsVisits||0} زيارة)\n🔳 زوار QR: ${d.qrVisitors} • ⬇️ وصلوا للآخر: ${d.bottomVisitors} (${d.bottomPct}%)\n🤖 بوتات مستبعدة (مش محسوبة): ${d.botVisits||0}`;}
 async function copyReport(){if(!D)return;try{await navigator.clipboard.writeText(reportText());alert('اتنسخ التقرير ✅')}catch(e){prompt('انسخ التقرير:',reportText())}}
 function downloadCSV(){if(!D)return;const d=D,w=d.week||{days:[]};
  const lines=[['المؤشر','القيمة'],
@@ -149,7 +154,7 @@ function downloadCSV(){if(!D)return;const d=D,w=d.week||{days:[]};
  ['زوار تلفون',d.uniqueMobile],['زوار لاب',d.uniqueDesktop],
  ['نسبة واتساب %',d.whatsappPct],['نسبة التحويل %',d.conversionPct],
  ['متوسط البقاء (ثانية)',d.avgDurationSec],['الارتداد %',d.bouncePct],
- ['متوسط الضغطات لكل زائر',d.avgClicksPerVisitor],['زوار QR',d.qrVisitors],['وصلوا للآخر',d.bottomVisitors],
+ ['زوار الكوم الطويل',d.komVisitors||0],['زيارات الكوم الطويل',d.komVisits||0],['زوار كفر الشيخ',d.kfsVisitors||0],['زيارات كفر الشيخ',d.kfsVisits||0],['متوسط الضغطات لكل زائر',d.avgClicksPerVisitor],['زوار QR',d.qrVisitors],['وصلوا للآخر',d.bottomVisitors],['بوتات مستبعدة',d.botVisits||0],
  [],['اليوم','زوار','زيارات','جداد','تلفون','لاب','واتساب'],
  ...w.days.map(x=>[x.day,x.unique,x.visits,x.newVisitors,x.mobile,x.desktop,x.whatsapp])];
  const csv='\ufeff'+lines.map(r=>r.map(c=>`"${String(c==null?'':c).replace(/"/g,'""')}"`).join(',')).join('\n');
