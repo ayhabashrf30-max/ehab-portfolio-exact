@@ -15,6 +15,8 @@ button{background:#c4a8ff;color:#120826;font-weight:700;margin:4px 0}
 .barlbl{display:flex;gap:6px}.barlbl div{flex:1;text-align:center;font-size:11px;color:#a79bc0}
 .hours{display:flex;align-items:flex-end;gap:2px;height:80px;margin-top:8px}
 .hours .bar{border-radius:4px 4px 0 0}
+.dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:middle;margin-left:5px;border:2px solid #ffffff55}
+.redbadge{background:#e11d48;color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:800;white-space:nowrap}
 .badge{background:#ffd166;color:#120826;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700}
 </style></head><body><h1>📊 إحصائيات إيهاب الخاصة</h1><p><small>من متصفح التلفون: ⋮ ثم «إضافة إلى الشاشة الرئيسية» عشان تبقى أيقونة بره الموقع. مفيش زر تصفير — الأرقام بتفضل محفوظة.</small></p>
 <div id="alert" class="card"></div>
@@ -71,7 +73,7 @@ function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase
  const maxVisits=Math.max(1,...w.days.map(x=>x.visits));
  const maxHour=Math.max(1,...Object.values(d.hours||{}));
  const scrollSessions=(d.scroll&&d.scroll.sessions)||0;
- const events=(d.events||[]).filter(e=>match(e.label)||match(e.section)||match(e.source)||match(e.geo)||match(ar(e.device))||(e.kom&&match('الكوم الطويل'))||(e.kfs&&match('كفر الشيخ'))).slice(0,30);
+ const events=(d.events||[]).filter(e=>match(e.label)||match(e.section)||match(e.source)||match(e.geo)||match(e.deviceCode)||match(ar(e.device))||(e.kom&&match('الكوم الطويل'))||(e.kfs&&match('كفر الشيخ'))).slice(0,30);
  $('app').innerHTML=`${d.persistent?'':'<div class="card warn">⚠️ التخزين مؤقت حاليًا لحد ما نربط Vercel KV / Upstash، الأرقام ممكن تتصفر.</div>'}
 <div class="grid"><div class="card"><div class="num">${d.uniqueVisitors||0}</div>👥 عدد الزوار<br><small>كل جهاز بيتحسب مرة واحدة بس، حتى لو دخل تاني</small></div>
 <div class="card"><div class="num">${d.totals.pageview||0}</div>إجمالي الزيارات<br><small>كل دخلة بتتحسب</small></div></div>
@@ -130,7 +132,11 @@ function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase
 <div class="card"><h2>المشاريع اللي اتضغطت</h2><table>${rows(d.projects)}</table></div>
 <div class="card"><h2>ضغطوا على إيه؟</h2><table>${rows(Object.fromEntries(Object.entries(d.clicks||{}).filter(([k])=>match(k))))}</table></div>
 <div class="card"><h2>الأقسام اللي شافوها</h2><table>${rows(d.sections)}</table></div>
-<div class="card"><h2>آخر الأحداث ${q?'(نتائج البحث)':''}</h2><table>${events.map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)} ${e.newVisitor?'<span class="badge">جديد</span>':''}${e.whatsapp?'<span class="badge">واتساب</span>':''}${e.kom?'<span class="badge">📍 الكوم الطويل</span>':e.kfs?'<span class="badge">كفر الشيخ</span>':''}</td><td>${esc(e.project||e.label||e.section||'')}</td><td>${ar(e.device)}</td><td>${esc(ar(e.source||e.referrer||''))}</td><td>${esc(e.geo&&e.geo!=='unknown'?e.geo:'')}</td></tr>`).join('')||'<tr><td>مفيش نتائج</td></tr>'}</table></div>`;
+<div class="card"><h2>🔴 الأجهزة والزوار الراجعين</h2>
+ <p><small>كل جهاز له لون ثابت خاص بيه — لو دخل تاني بيظهر بنفس اللون. الدايرة الحمراء 🔴 معناها الجهاز ده دخل أكتر من مرة أو رجع في يوم تاني. (${d.repeatDevices||0} جهاز راجع • ${d.returnedAnotherDayDevices||0} رجعوا في يوم تاني)</small></p>
+ <table><tr><th>الجهاز</th><th>عدد الدخول</th><th>أيام الزيارة</th><th>آخر دخول</th><th>منين</th></tr>
+ ${(d.deviceList||[]).filter(m=>match(m.code)||match(ar(m.device))||match(m.geo)||(m.kom&&match('الكوم الطويل'))||(m.kfs&&match('كفر الشيخ'))).map(m=>`<tr><td><span class="dot" style="background:${esc(m.color||'#888')}"></span><b>${esc(m.code||'جهاز')}</b> ${ar(m.device)} ${(m.repeat||m.returnedAnotherDay)?'<span class="redbadge">🔴 راجع ×'+(m.visits||0)+'</span>':''}${m.returnedAnotherDay?' <span class="redbadge">رجع يوم تاني</span>':''}${m.visitedToday&&m.visitedYesterday?' <span class="redbadge">النهاردة وامبارح</span>':''}</td><td><b>${m.visits||0}</b> مرة</td><td>${(m.days||[]).length} يوم<br><small>${esc((m.days||[]).slice(-3).join(' • '))}</small></td><td>${m.lastT?new Date(m.lastT).toLocaleString('ar-EG'):esc(m.lastDay||'')}</td><td>${esc(ar(m.source||''))}${m.kom?' 📍 الكوم الطويل':m.kfs?' كفر الشيخ':m.geo&&m.geo!=='unknown'?' • '+esc(m.geo):''}</td></tr>`).join('')||'<tr><td>لسه مفيش أجهزة متسجلة — العدّ بيبدأ من نشر التحديث ده</td></tr>'}</table></div>
+<div class="card"><h2>آخر الأحداث ${q?'(نتائج البحث)':''}</h2><table>${events.map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)} ${e.newVisitor?'<span class="badge">جديد</span>':''}${e.whatsapp?'<span class="badge">واتساب</span>':''}${e.kom?'<span class="badge">📍 الكوم الطويل</span>':e.kfs?'<span class="badge">كفر الشيخ</span>':''}</td><td>${esc(e.project||e.label||e.section||'')}</td><td>${e.deviceColor?`<span class="dot" style="background:${esc(e.deviceColor)}"></span>`:''}${esc(e.deviceCode||'')} ${ar(e.device)} ${(e.returning||e.returnedAnotherDay)?'<span class="redbadge">🔴 راجع ×'+(e.deviceVisits||'')+'</span>':''}${e.returnedAnotherDay?' <span class="redbadge">رجع يوم تاني</span>':''}</td><td>${esc(ar(e.source||e.referrer||''))}</td><td>${esc(e.geo&&e.geo!=='unknown'?e.geo:'')}</td></tr>`).join('')||'<tr><td>مفيش نتائج</td></tr>'}</table></div>`;
 }
 function reportText(){const d=D,w=d.week||{};
  return `📊 تقرير بروتفوليو إيهاب — ${new Date().toLocaleString('ar-EG')}
