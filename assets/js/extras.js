@@ -1,4 +1,4 @@
-/* QR + day mode + secret visitor counter (local only) */
+/* QR + secret visitor counter (local only) */
 (function(){
 'use strict';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -13,20 +13,10 @@ try{
  }
  ls('pf-last-visit',new Date().toISOString());
 }catch(e){}
-/* day mode */
-function applyTheme(t){
- document.documentElement.setAttribute('data-theme',t);
- var m=document.querySelector('meta[name="theme-color"]'); if(m)m.setAttribute('content',t==='day'?'#F4EFE3':'#07060B');
- var b=document.getElementById('themeToggle'); if(b){b.textContent=t==='day'?'🌙':'☀️';b.setAttribute('aria-label',t==='day'?'الوضع الليلي':'الوضع النهاري')}
-}
-applyTheme(ls('pf-theme')||'night');
+/* day mode removed: clear any previously saved preference */
+try{localStorage.removeItem('pf-theme')}catch(e){}
+document.documentElement.removeAttribute('data-theme');
 function inject(){
- var actions=document.querySelector('.nav__actions');
- if(actions&&!document.getElementById('themeToggle')){
-  var btn=document.createElement('button');btn.id='themeToggle';btn.type='button';btn.className='lang theme-toggle';
-  btn.addEventListener('click',function(){var next=document.documentElement.getAttribute('data-theme')==='day'?'night':'day';ls('pf-theme',next);applyTheme(next)});
-  actions.insertBefore(btn,actions.firstChild);applyTheme(ls('pf-theme')||'night');
- }
  var contact=document.querySelector('.contact');
  if(contact&&!document.getElementById('qrCard')){
   var ar=document.documentElement.lang==='ar';
