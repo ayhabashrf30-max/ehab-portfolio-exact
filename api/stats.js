@@ -1,4 +1,4 @@
-import {hgetall,recent,persistent,scard,sunioncard,cairoNow,shiftDay} from './_store.js';
+import {hgetall,recent,persistent,scard,sunioncard,cairoNow,shiftDay,hgetallRaw} from './_store.js';
 import crypto from 'crypto';
 function ok(given){const want=process.env.STATS_PASSWORD;if(!want||!given)return false;const a=Buffer.from(given),b=Buffer.from(want);return a.length===b.length&&crypto.timingSafeEqual(a,b)}
 function topOf(o){const e=Object.entries(o||{}).sort((a,b)=>b[1]-a[1]);return e.length?{name:e[0][0],count:e[0][1]}:null}
@@ -48,6 +48,13 @@ export default async function handler(req,res){
    visitsChangePct:prevWeekVisits?Math.round((weekVisits-prevWeekVisits)/prevWeekVisits*100):null,
  };
 
+ const deviceMetaRaw=await hgetallRaw('ehab:deviceMeta');
+ const deviceList=Object.values(deviceMetaRaw).map(v=>{try{return JSON.parse(v)}catch{return null}}).filter(Boolean)
+   .map(m=>({...m,repeat:(m.visits||0)>1,returnedAnotherDay:(m.days||[]).length>1,
+     visitedToday:(m.days||[]).includes(today),visitedYesterday:(m.days||[]).includes(yesterday)}))
+   .sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,60);
+ const repeatDevices=deviceList.filter(m=>m.repeat).length;
+ const returnedAnotherDayDevices=deviceList.filter(m=>m.returnedAnotherDay).length;
  const regionVisitors={};
  await Promise.all(Object.keys(regions).map(async r=>{regionVisitors[r]=await scard('ehab:visitors:region:'+r)}));
  const peak=topOf(hours);
@@ -76,6 +83,7 @@ export default async function handler(req,res){
    komPct:uniqueVisitors?Math.round(komVisitors/uniqueVisitors*100):0,komRadiusKm:15,
    kfsVisitors,kfsVisits:places.kfsVisits||0,kfsVisitorsToday,kfsVisitsToday:placesToday.kfsVisits||0,
    kfsPct:uniqueVisitors?Math.round(kfsVisitors/uniqueVisitors*100):0,
+   deviceList,repeatDevices,returnedAnotherDayDevices,
    week,alertsConfigured:Boolean(process.env.ALERT_WEBHOOK_URL),
    generatedAt:new Date().toISOString(),
  });

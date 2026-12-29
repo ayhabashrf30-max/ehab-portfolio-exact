@@ -1,4 +1,4 @@
-import {hincr,pushRecent,clean,persistent,sadd,cairoNow,hsetnx,hset} from './_store.js';
+import {hincr,pushRecent,clean,persistent,sadd,cairoNow,hsetnx,hset,hget} from './_store.js';
 
 function deviceFromUA(ua){
   // Server-side check from the real User-Agent header (authoritative over client guess)
@@ -95,6 +95,18 @@ function botReason(ua,body){
   return null; // real person
 }
 
+
+// Per-device identity: every device gets a stable short code + its own colour
+// (deterministic from its random visitor id, so the same device always shows
+// the same colour). Repeat visits / returning on another day get a red badge.
+const DEVICE_COLORS=['#ff5c5c','#ffb84d','#ffe14d','#7bf1a8','#4dd0e1','#5c8aff','#b388ff','#ff7bd5','#a3e635','#f97316','#2dd4bf','#e879f9'];
+function deviceIdentity(visitor){
+  let h=0;const str=String(visitor||'');
+  for(let i=0;i<str.length;i++)h=((h<<5)-h+str.charCodeAt(i))|0;
+  const n=Math.abs(h);
+  return {code:str?('جهاز '+String(n%9000+1000)):'',color:DEVICE_COLORS[n%DEVICE_COLORS.length]};
+}
+
 // Optional WhatsApp/webhook alert: set ALERT_WEBHOOK_URL in Vercel env.
 // Works with e.g. CallMeBot's WhatsApp API URL (needs Ehab's own phone+apikey in the URL)
 // or any webhook that accepts JSON. Without it, alerts only show inside the dashboard.
@@ -121,6 +133,8 @@ export default async function handler(req,res){
  const source=sourceOf(b.referrer,b.utm);
  const geoInfo=geoOf(req.headers); const geo=geoInfo.label; const browser=browserOf(req.headers['user-agent']);
  const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
+ const ident=(visitor&&visitor!=='unknown')?deviceIdentity(visitor):{code:'',color:''};
+ if(ident.code){ev.deviceCode=ident.code;ev.deviceColor=ident.color}
  try{
   const bot=botReason(req.headers['user-agent'],b);
   if(bot){
@@ -170,6 +184,19 @@ export default async function handler(req,res){
       await sadd('ehab:visitors:'+device,visitor);
       await sadd('ehab:visitors:day:'+day,visitor);
       await sadd('ehab:visitors:day:'+day+':'+device,visitor);
+      // Count visits per device: same device entering 4 times => 4 here,
+      // while unique-visitor count above stays 1. Days list shows if it
+      // came today AND yesterday (returned on another day).
+      const deviceVisits=await hincr('ehab:deviceVisits',visitor);
+      let meta={};try{meta=JSON.parse(await hget('ehab:deviceMeta',visitor)||'{}')}catch{meta={}}
+      const days=Array.isArray(meta.days)?meta.days:[];
+      if(!days.includes(day))days.push(day);
+      meta={code:ident.code,color:ident.color,device,visits:deviceVisits,days:days.slice(-60),
+        firstDay:meta.firstDay||day,lastDay:day,lastT:Date.now(),source,geo,
+        kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs)};
+      await hset('ehab:deviceMeta',visitor,JSON.stringify(meta));
+      ev.deviceVisits=deviceVisits;ev.deviceDays=days.length;
+      ev.returning=deviceVisits>1;ev.returnedAnotherDay=days.length>1;
       if(isNew)await alert(`👀 زائر جديد على البروتفوليو (${device==='mobile'?'تلفون':'لاب'}، من ${source}${geoInfo.kom?'، 📍 الكوم الطويل':geoInfo.kfs?'، كفر الشيخ':geo!=='unknown'?'، '+geo:''})`);
     }
   }
