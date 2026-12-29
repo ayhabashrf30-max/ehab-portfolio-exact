@@ -628,3 +628,48 @@ html[lang="ar"] .hero__word--b{align-self:flex-start}
 @media (min-width:1280px){
   .hero__name{font-size:clamp(150px,13vw,210px)}
 }
+
+/* Luxury hero name + neon sweep (once every 10 seconds, left → right) */
+.hero__name{
+  font-family:'Playfair Display',Didot,'Bodoni MT',Georgia,serif;
+  font-weight:700;
+  font-size:clamp(62px,22.5vw,196px);
+  line-height:.92;
+  letter-spacing:.012em;
+  text-shadow:none;
+  filter:drop-shadow(0 3px 12px rgba(0,0,0,.58)) drop-shadow(0 0 18px rgba(124,77,255,.16));
+}
+.hero__word{
+  color:var(--bone);
+  background-image:linear-gradient(100deg,
+    var(--bone) 0%,var(--bone) 39%,
+    #8ff7ff 45%,#ffffff 49%,#c084ff 52%,#7c3aed 55%,
+    var(--bone) 61%,var(--bone) 100%);
+  background-size:260% 100%;
+  background-position:100% 50%;
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  animation:hero-name-neon-sweep 10s cubic-bezier(.45,0,.2,1) infinite;
+  will-change:background-position;
+}
+.hero__word--b{animation-delay:.38s}
+@keyframes hero-name-neon-sweep{
+  0%{background-position:100% 50%}
+  16%{background-position:0% 50%}
+  100%{background-position:0% 50%}
+}
+html[lang="ar"] .hero__name{
+  font-family:'Amiri','Playfair Display',serif;
+  font-weight:700;
+  font-size:clamp(58px,20vw,190px);
+  line-height:1.02;
+  letter-spacing:0;
+}
+@media (min-width:760px){
+  .hero__name{font-size:clamp(92px,10.8vw,196px);line-height:.9}
+  html[lang="ar"] .hero__name{font-size:clamp(88px,10vw,190px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .hero__word{animation:none;background-position:0% 50%}
+}
