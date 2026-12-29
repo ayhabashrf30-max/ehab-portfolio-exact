@@ -1,13 +1,77 @@
-import {hgetall,recent,persistent,scard} from './_store.js';
+import {hgetall,recent,persistent,scard,sunioncard,cairoNow,shiftDay} from './_store.js';
 import crypto from 'crypto';
 function ok(given){const want=process.env.STATS_PASSWORD;if(!want||!given)return false;const a=Buffer.from(given),b=Buffer.from(want);return a.length===b.length&&crypto.timingSafeEqual(a,b)}
+function topOf(o){const e=Object.entries(o||{}).sort((a,b)=>b[1]-a[1]);return e.length?{name:e[0][0],count:e[0][1]}:null}
+function mergeInto(dst,src){for(const[k,v]of Object.entries(src||{}))dst[k]=(dst[k]||0)+v;return dst}
+
 export default async function handler(req,res){
  if(!process.env.STATS_PASSWORD)return res.status(503).json({error:'Set STATS_PASSWORD in Vercel env'});
  if(!ok(req.headers['x-stats-password']))return res.status(401).json({error:'wrong password'});
- const today=new Date().toISOString().slice(0,10);
- const [totals,days,referrers,devices,langs,clicks,sections,events,uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday]=await Promise.all(
-   ['ehab:totals','ehab:days','ehab:referrers','ehab:devices','ehab:langs','ehab:clicks','ehab:sections'].map(hgetall)
-   .concat([recent(),scard('ehab:visitors'),scard('ehab:visitors:mobile'),scard('ehab:visitors:desktop'),scard('ehab:visitors:day:'+today)]));
+ const {day:today}=cairoNow(); // Egypt day
+ const yesterday=shiftDay(today,-1);
+ const last7=Array.from({length:7},(_,i)=>shiftDay(today,-(6-i))); // oldest..today
+ const prev7=Array.from({length:7},(_,i)=>shiftDay(today,-(13-i)));
+
+ const [totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,duration,scroll,waday,browsers,screens,meta,landing,exitStats,events,
+        uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday,uniqueYesterday,whatsappVisitors,contactVisitors,qrVisitors,bottomVisitors]=await Promise.all(
+   ['ehab:totals','ehab:dayvisits','ehab:referrers','ehab:sources','ehab:devices','ehab:langs','ehab:clicks','ehab:sections','ehab:projects','ehab:regions','ehab:hours','ehab:duration','ehab:scroll','ehab:waday','ehab:browsers','ehab:screens','ehab:meta','ehab:landing','ehab:exit'].map(hgetall)
+   .concat([recent(),scard('ehab:visitors'),scard('ehab:visitors:mobile'),scard('ehab:visitors:desktop'),
+            scard('ehab:visitors:day:'+today),scard('ehab:visitors:day:'+yesterday),scard('ehab:visitors:whatsapp'),scard('ehab:visitors:contact'),scard('ehab:visitors:qr'),scard('ehab:visitors:bottom')]));
+
+ // Weekly report: per-day uniques/visits + week aggregates + previous-week comparison
+ const [dailyUnique,dailyNew,dailyMobile,dailyDesktop,weekProjectsList,weekSourcesList,weekDurationList,weekUnique,prevWeekUnique]=await Promise.all([
+   Promise.all(last7.map(d=>scard('ehab:visitors:day:'+d))),
+   Promise.all(last7.map(d=>scard('ehab:visitors:newday:'+d))),
+   Promise.all(last7.map(d=>scard('ehab:visitors:day:'+d+':mobile'))),
+   Promise.all(last7.map(d=>scard('ehab:visitors:day:'+d+':desktop'))),
+   Promise.all(last7.map(d=>hgetall('ehab:projects:day:'+d))),
+   Promise.all(last7.map(d=>hgetall('ehab:sources:day:'+d))),
+   Promise.all(last7.map(d=>hgetall('ehab:duration:day:'+d))),
+   sunioncard(last7.map(d=>'ehab:visitors:day:'+d)),
+   sunioncard(prev7.map(d=>'ehab:visitors:day:'+d)),
+ ]);
+ const weekProjects={},weekSources={};let weekDurSec=0,weekDurSessions=0;
+ weekProjectsList.forEach(o=>mergeInto(weekProjects,o));
+ weekSourcesList.forEach(o=>mergeInto(weekSources,o));
+ weekDurationList.forEach(o=>{weekDurSec+=o.totalSec||0;weekDurSessions+=o.sessions||0});
+ const weekDays=last7.map((d,i)=>({day:d,unique:dailyUnique[i],newVisitors:dailyNew[i],visits:dayvisits[d]||0,whatsapp:waday[d]||0,mobile:dailyMobile[i],desktop:dailyDesktop[i]}));
+ const weekVisits=weekDays.reduce((s,x)=>s+x.visits,0);
+ const prevWeekVisits=prev7.reduce((s,d)=>s+(dayvisits[d]||0),0);
+ const week={
+   days:weekDays,uniqueVisitors:weekUnique,visits:weekVisits,
+   newVisitors:dailyNew.reduce((s,x)=>s+x,0),
+   whatsappClicks:weekDays.reduce((s,x)=>s+x.whatsapp,0),
+   topProject:topOf(weekProjects),topSource:topOf(weekSources),
+   avgDurationSec:weekDurSessions?Math.round(weekDurSec/weekDurSessions):0,
+   prevUniqueVisitors:prevWeekUnique,prevVisits:prevWeekVisits,
+   uniqueChangePct:prevWeekUnique?Math.round((weekUnique-prevWeekUnique)/prevWeekUnique*100):null,
+   visitsChangePct:prevWeekVisits?Math.round((weekVisits-prevWeekVisits)/prevWeekVisits*100):null,
+ };
+
+ const regionVisitors={};
+ await Promise.all(Object.keys(regions).map(async r=>{regionVisitors[r]=await scard('ehab:visitors:region:'+r)}));
+ const peak=topOf(hours);
  res.setHeader('Cache-Control','no-store');
- res.json({persistent,totals,days,referrers,devices,langs,clicks,sections,events,uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday,generatedAt:new Date().toISOString()});
+ res.json({
+   persistent,totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,scroll,browsers,screens,landing,regionVisitors,events,
+   uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday,uniqueYesterday,
+   visitsToday:dayvisits[today]||0,visitsYesterday:dayvisits[yesterday]||0,today,yesterday,
+   newVisitors:totals.newVisitors||0,returningVisits:totals.returningVisits||0,
+   topProject:topOf(projects),topSource:topOf(sources),topSection:topOf(sections),topButton:topOf(clicks),
+   peakHour:peak?{hour:Number(peak.name),visits:peak.count}:null,
+   avgDurationSec:duration.sessions?Math.round((duration.totalSec||0)/duration.sessions):0,
+   durationSessions:duration.sessions||0,
+   whatsappClicks:totals.whatsappClicks||0,whatsappVisitors,
+   whatsappPct:uniqueVisitors?Math.round(whatsappVisitors/uniqueVisitors*100):0,
+   avgScrollPct:scroll.sessions?Math.round((scroll.maxTotal||0)/scroll.sessions):0,
+   firstVisit:meta.firstVisit||null,lastVisit:meta.lastVisit||null,
+   topDay:topOf(dayvisits)?{day:topOf(dayvisits).name,visits:topOf(dayvisits).count}:null,
+   contactVisitors,conversionPct:uniqueVisitors?Math.round(contactVisitors/uniqueVisitors*100):0,
+   qrVisitors,qrVisits:sources.qr||0,
+   bouncePct:exitStats.total?Math.round((exitStats.bounce||0)/exitStats.total*100):0,exitSessions:exitStats.total||0,
+   bottomVisitors,bottomPct:uniqueVisitors?Math.round(bottomVisitors/uniqueVisitors*100):0,
+   avgClicksPerVisitor:uniqueVisitors?Math.round((totals.click||0)/uniqueVisitors*10)/10:0,
+   week,alertsConfigured:Boolean(process.env.ALERT_WEBHOOK_URL),
+   generatedAt:new Date().toISOString(),
+ });
 }
