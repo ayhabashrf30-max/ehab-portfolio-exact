@@ -12,11 +12,11 @@ export default async function handler(req,res){
  const last7=Array.from({length:7},(_,i)=>shiftDay(today,-(6-i))); // oldest..today
  const prev7=Array.from({length:7},(_,i)=>shiftDay(today,-(13-i)));
 
- const [totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,duration,scroll,waday,browsers,screens,meta,landing,exitStats,bots,botsDay,botReasons,events,
-        uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday,uniqueYesterday,whatsappVisitors,contactVisitors,qrVisitors,bottomVisitors]=await Promise.all(
-   ['ehab:totals','ehab:dayvisits','ehab:referrers','ehab:sources','ehab:devices','ehab:langs','ehab:clicks','ehab:sections','ehab:projects','ehab:regions','ehab:hours','ehab:duration','ehab:scroll','ehab:waday','ehab:browsers','ehab:screens','ehab:meta','ehab:landing','ehab:exit','ehab:bots','ehab:bots:day','ehab:bots:reason'].map(hgetall)
+ const [totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,duration,scroll,waday,browsers,screens,meta,landing,exitStats,bots,botsDay,botReasons,places,placesToday,events,
+        uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday,uniqueYesterday,whatsappVisitors,contactVisitors,qrVisitors,bottomVisitors,komVisitors,kfsVisitors,komVisitorsToday,kfsVisitorsToday]=await Promise.all(
+   ['ehab:totals','ehab:dayvisits','ehab:referrers','ehab:sources','ehab:devices','ehab:langs','ehab:clicks','ehab:sections','ehab:projects','ehab:regions','ehab:hours','ehab:duration','ehab:scroll','ehab:waday','ehab:browsers','ehab:screens','ehab:meta','ehab:landing','ehab:exit','ehab:bots','ehab:bots:day','ehab:bots:reason','ehab:places','ehab:places:day:'+today].map(hgetall)
    .concat([recent(),scard('ehab:visitors'),scard('ehab:visitors:mobile'),scard('ehab:visitors:desktop'),
-            scard('ehab:visitors:day:'+today),scard('ehab:visitors:day:'+yesterday),scard('ehab:visitors:whatsapp'),scard('ehab:visitors:contact'),scard('ehab:visitors:qr'),scard('ehab:visitors:bottom')]));
+            scard('ehab:visitors:day:'+today),scard('ehab:visitors:day:'+yesterday),scard('ehab:visitors:whatsapp'),scard('ehab:visitors:contact'),scard('ehab:visitors:qr'),scard('ehab:visitors:bottom'),scard('ehab:visitors:kom'),scard('ehab:visitors:kfs'),scard('ehab:visitors:kom:day:'+today),scard('ehab:visitors:kfs:day:'+today)]));
 
  // Weekly report: per-day uniques/visits + week aggregates + previous-week comparison
  const [dailyUnique,dailyNew,dailyMobile,dailyDesktop,weekProjectsList,weekSourcesList,weekDurationList,weekUnique,prevWeekUnique]=await Promise.all([
@@ -72,6 +72,10 @@ export default async function handler(req,res){
    bottomVisitors,bottomPct:uniqueVisitors?Math.round(bottomVisitors/uniqueVisitors*100):0,
    avgClicksPerVisitor:uniqueVisitors?Math.round((totals.click||0)/uniqueVisitors*10)/10:0,
    botVisits:bots.total||0,botsToday:botsDay[today]||0,botReasons,
+   komVisitors,komVisits:places.komVisits||0,komVisitorsToday,komVisitsToday:placesToday.komVisits||0,
+   komPct:uniqueVisitors?Math.round(komVisitors/uniqueVisitors*100):0,komRadiusKm:15,
+   kfsVisitors,kfsVisits:places.kfsVisits||0,kfsVisitorsToday,kfsVisitsToday:placesToday.kfsVisits||0,
+   kfsPct:uniqueVisitors?Math.round(kfsVisitors/uniqueVisitors*100):0,
    week,alertsConfigured:Boolean(process.env.ALERT_WEBHOOK_URL),
    generatedAt:new Date().toISOString(),
  });

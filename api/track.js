@@ -38,16 +38,36 @@ function sourceOf(referrer,utm){
 }
 // Egypt governorates (ISO 3166-2:EG codes as sent by Vercel's geo headers)
 const EG={ALX:'الإسكندرية',ASN:'أسوان',AST:'أسيوط',BA:'البحر الأحمر',BH:'البحيرة',BNS:'بني سويف',C:'القاهرة',DK:'الدقهلية',DT:'دمياط',FYM:'الفيوم',GH:'الغربية',GZ:'الجيزة',IS:'الإسماعيلية',JS:'جنوب سيناء',KB:'القليوبية',KFS:'كفر الشيخ',KN:'قنا',LX:'الأقصر',MN:'المنيا',MNF:'المنوفية',MT:'مطروح',PTS:'بورسعيد',SHR:'الشرقية',SIN:'شمال سيناء',SUZ:'السويس',SV:'سوهاج',WAD:'الوادي الجديد'};
+// El Komtaweel (الكوم الطويل, Biyala centre, Kafr El Sheikh) approx. centre.
+// IP geolocation is approximate (often a nearby city centroid, never GPS), so
+// "Komtaweel" = city name matches the village OR the approx. IP coordinates
+// fall within KOM_RADIUS_KM of the village. Exact lat/lon/IP are never stored.
+const KOM={lat:31.198,lon:31.088};
+const KOM_RADIUS_KM=15;
+function distanceKm(aLat,aLon,bLat,bLon){
+  const rad=x=>x*Math.PI/180, dLat=rad(bLat-aLat), dLon=rad(bLon-aLon);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLon/2)**2;
+  return 6371*2*Math.asin(Math.min(1,Math.sqrt(h)));
+}
 function geoOf(headers){
-  // Vercel edge geo headers (no IP is stored, only country/region/city names)
+  // Vercel edge geo headers (no IP / exact coordinates are stored)
   const country=clean(headers['x-vercel-ip-country'],10);
-  let region=String(headers['x-vercel-ip-country-region']||'').trim().toUpperCase();
+  const regionCode=String(headers['x-vercel-ip-country-region']||'').trim().toUpperCase();
+  let region=regionCode;
   let city='';try{city=decodeURIComponent(headers['x-vercel-ip-city']||'')}catch{city=String(headers['x-vercel-ip-city']||'')}
-  city=city.replace(/[^\w \-]/g,'').slice(0,40);
+  city=city.replace(/[^\w \-\u0600-\u06FF]/g,'').slice(0,40);
   if(country==='EG'&&EG[region])region=EG[region];
   const place=[region,city].filter(Boolean).join(' - ');
-  if(country==='unknown'||!country)return 'unknown';
-  return place?`${country} / ${place}`:country;
+  const label=(!country||country==='unknown')?'unknown':(place?`${country} / ${place}`:country);
+  const lat=Number(headers['x-vercel-ip-latitude']), lon=Number(headers['x-vercel-ip-longitude']);
+  const hasCoords=Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&!(lat===0&&lon===0);
+  const komDistanceKm=hasCoords?distanceKm(lat,lon,KOM.lat,KOM.lon):null;
+  const cityNorm=city.toLowerCase().replace(/[^a-z\u0600-\u06FF ]/g,' ').replace(/\s+/g,' ').trim();
+  const komCity=/(^| )(el |al )?(kom|koum|kum)( el | al )?(tawil|taweel|tawil|twil)|الكوم الطويل|كوم الطويل/.test(cityNorm);
+  const kom=country==='EG'&&(komCity||(komDistanceKm!==null&&komDistanceKm<=KOM_RADIUS_KM));
+  const kfsCity=/kafr (el|ash|al) ?(sheikh|shaykh|shaikh)|كفر الشيخ/.test(cityNorm);
+  const kfs=country==='EG'&&(regionCode==='KFS'||region==='كفر الشيخ'||kfsCity||kom);
+  return {label,country,regionCode,region,city,kom,kfs,komDistanceKm:komDistanceKm===null?null:Math.round(komDistanceKm)};
 }
 
 // ---- Bot filter: real people only ----
@@ -99,8 +119,8 @@ export default async function handler(req,res){
  const visitor=clean(b.visitor,64);
  const session=clean(b.session,40);
  const source=sourceOf(b.referrer,b.utm);
- const geo=geoOf(req.headers); const browser=browserOf(req.headers['user-agent']);
- const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session};
+ const geoInfo=geoOf(req.headers); const geo=geoInfo.label; const browser=browserOf(req.headers['user-agent']);
+ const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
  try{
   const bot=botReason(req.headers['user-agent'],b);
   if(bot){
@@ -129,6 +149,17 @@ export default async function handler(req,res){
     await hset('ehab:meta','lastVisit',Date.now());
     if(geo!=='unknown'){await hincr('ehab:regions',geo);
       if(visitor&&visitor!=='unknown')await sadd('ehab:visitors:region:'+geo,visitor)} // unique visitors per governorate/region
+    // Dedicated place sections: زوار الكوم الطويل + زوار كفر الشيخ.
+    // Unique = one count per device (Redis set); visits = every entry.
+    for(const placeKey of ['kom','kfs']){
+      if(!geoInfo[placeKey])continue;
+      await hincr('ehab:places',placeKey+'Visits');
+      await hincr('ehab:places:day:'+day,placeKey+'Visits');
+      if(visitor&&visitor!=='unknown'){
+        await sadd('ehab:visitors:'+placeKey,visitor);
+        await sadd('ehab:visitors:'+placeKey+':day:'+day,visitor);
+      }
+    }
     if(visitor&&visitor!=='unknown'){
       // Unique visitor: SADD only adds once — same device re-entering does NOT recount.
       // sadd returns 1 only the first time ever => brand-new visitor vs returning.
@@ -139,7 +170,7 @@ export default async function handler(req,res){
       await sadd('ehab:visitors:'+device,visitor);
       await sadd('ehab:visitors:day:'+day,visitor);
       await sadd('ehab:visitors:day:'+day+':'+device,visitor);
-      if(isNew)await alert(`👀 زائر جديد على البروتفوليو (${device==='mobile'?'تلفون':'لاب'}، من ${source}${geo!=='unknown'?'، '+geo:''})`);
+      if(isNew)await alert(`👀 زائر جديد على البروتفوليو (${device==='mobile'?'تلفون':'لاب'}، من ${source}${geoInfo.kom?'، 📍 الكوم الطويل':geoInfo.kfs?'، كفر الشيخ':geo!=='unknown'?'، '+geo:''})`);
     }
   }
   if(type==='click'){
