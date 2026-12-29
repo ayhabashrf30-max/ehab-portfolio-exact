@@ -1,22 +1,160 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ehab Stats — خاص</title><meta name="robots" content="noindex,nofollow"><link rel="manifest" href="/stats.webmanifest"><meta name="theme-color" content="#120826"><style>
-body{margin:0;font-family:system-ui;background:#120826;color:#f3ead9;padding:18px}h1{font-size:28px}.card{background:#1d103f;border:1px solid #ffffff22;border-radius:20px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.num{font-size:38px;font-weight:800;color:#c4a8ff}table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-bottom:1px solid #ffffff18;word-break:break-word}input,button{font-size:17px;padding:13px;border-radius:14px;border:0}input{width:65%}button{background:#c4a8ff;color:#120826;font-weight:700}.warn{color:#ffd166}small{color:#a79bc0}
-</style></head><body><h1>📊 إحصائيات إيهاب الخاصة</h1><p><small>من متصفح التلفون: ⋮ ثم «إضافة إلى الشاشة الرئيسية» عشان تبقى أيقونة بره الموقع.</small></p>
-<div id="login" class="card"><input id="pw" type="password" placeholder="كلمة السر"><button onclick="load()">دخول</button><p id="err"></p></div><div id="app"></div>
+body{margin:0;font-family:system-ui;background:#120826;color:#f3ead9;padding:18px}h1{font-size:28px}h2{font-size:19px;margin:4px 0 10px}
+.card{background:#1d103f;border:1px solid #ffffff22;border-radius:20px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid .card{margin:0}
+.num{font-size:34px;font-weight:800;color:#c4a8ff}.num.sm{font-size:24px}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;border-bottom:1px solid #ffffff18;word-break:break-word;text-align:right}
+input,button{font-size:17px;padding:13px;border-radius:14px;border:0}
+input{width:62%}input[type=search]{width:100%;box-sizing:border-box}
+button{background:#c4a8ff;color:#120826;font-weight:700;margin:4px 0}
+.warn{color:#ffd166}small{color:#a79bc0}.up{color:#7bf1a8}.down{color:#ff8fa3}
+#alert{display:none;background:#3a2a00;border:1px solid #ffd166;color:#ffe9b0}
+.bars{display:flex;align-items:flex-end;gap:6px;height:110px;margin-top:10px}
+.bar{flex:1;background:linear-gradient(180deg,#c4a8ff,#7b5cff);border-radius:8px 8px 0 0;min-height:3px;position:relative}
+.bar span{position:absolute;top:-22px;right:0;left:0;text-align:center;font-size:12px;color:#c4a8ff;font-weight:700}
+.barlbl{display:flex;gap:6px}.barlbl div{flex:1;text-align:center;font-size:11px;color:#a79bc0}
+.hours{display:flex;align-items:flex-end;gap:2px;height:80px;margin-top:8px}
+.hours .bar{border-radius:4px 4px 0 0}
+.badge{background:#ffd166;color:#120826;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700}
+</style></head><body><h1>📊 إحصائيات إيهاب الخاصة</h1><p><small>من متصفح التلفون: ⋮ ثم «إضافة إلى الشاشة الرئيسية» عشان تبقى أيقونة بره الموقع. مفيش زر تصفير — الأرقام بتفضل محفوظة.</small></p>
+<div id="alert" class="card"></div>
+<div id="login" class="card"><input id="pw" type="password" placeholder="كلمة السر"><button onclick="load()">دخول</button><p id="err"></p></div>
+<div id="tools" style="display:none">
+ <div class="card"><input type="search" id="q" placeholder="🔍 ابحث في الأحداث والأزرار والمصادر..." oninput="render()"></div>
+ <button onclick="load()">🔄 تحديث</button>
+ <button onclick="enableNotify()">🔔 تنبيه زيارة جديدة</button>
+ <button onclick="copyReport()">📋 نسخ التقرير</button>
+ <button onclick="downloadCSV()">⬇️ تصدير CSV</button>
+ <p><small id="notifyNote"></small></p>
+</div>
+<div id="app"></div>
 <script>
 const $=id=>document.getElementById(id);$('pw').value=sessionStorage.getItem('ehab_pw')||'';
-const AR={mobile:'📱 تلفون',desktop:'💻 لاب / كمبيوتر',direct:'مباشر (من غير لينك)',pageview:'دخول',click:'ضغطة',section:'شاف قسم'};
+let D=null,lastEventT=0,firstLoad=true;
+const AR={mobile:'📱 تلفون',desktop:'💻 لاب / كمبيوتر',direct:'مباشر (من غير لينك)',pageview:'دخول',click:'ضغطة',section:'شاف قسم',
+ whatsapp:'واتساب',facebook:'فيسبوك',instagram:'إنستجرام',tiktok:'تيك توك',google:'جوجل',linkedin:'لينكدإن',github:'GitHub',mostaql:'مستقل',x:'إكس',telegram:'تيليجرام',qr:'QR',unknown:'غير معروف'};
 function ar(k){return AR[k]||k}
-function rows(o){return Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${ar(k)}</td><td><b>${v}</b></td></tr>`).join('')||'<tr><td>لسه مفيش</td></tr>'}
-async function load(){const pw=$('pw').value;sessionStorage.setItem('ehab_pw',pw);const r=await fetch('/api/stats',{headers:{'x-stats-password':pw}});const d=await r.json();if(!r.ok){$('err').textContent=d.error||'غلط';return}$('login').style.display='none';
-$('app').innerHTML=`${d.persistent?'':'<div class="card warn">⚠️ التخزين مؤقت حاليًا لحد ما نربط Vercel KV / Upstash، الأرقام ممكن تتصفر.</div>'}
-<div class="grid"><div class="card"><div class="num">${d.uniqueVisitors||0}</div>👥 عدد الزوار<br><small>كل جهاز بيتحسب مرة واحدة بس، حتى لو دخل تاني</small></div><div class="card"><div class="num">${d.totals.pageview||0}</div>إجمالي الزيارات<br><small>كل دخلة بتتحسب</small></div></div>
-<div class="grid"><div class="card"><div class="num">${d.uniqueMobile||0}</div>📱 زوار من تلفون</div><div class="card"><div class="num">${d.uniqueDesktop||0}</div>💻 زوار من لاب</div></div>
-<div class="grid"><div class="card"><div class="num">${d.uniqueToday||0}</div>زوار النهاردة</div><div class="card"><div class="num">${d.totals.click||0}</div>ضغطة</div></div>
-<div class="card"><h2>دخلوا منين؟</h2><table>${rows(d.referrers)}</table></div>
-<div class="card"><h2>ضغطوا على إيه؟</h2><table>${rows(d.clicks)}</table></div>
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function rows(o,limit){return Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).slice(0,limit||15).map(([k,v])=>`<tr><td>${esc(ar(k))}</td><td><b>${v}</b></td></tr>`).join('')||'<tr><td>لسه مفيش</td></tr>'}
+function dur(sec){sec=Math.round(sec||0);if(sec<60)return sec+' ثانية';return Math.floor(sec/60)+' دقيقة و '+(sec%60)+' ثانية'}
+function hourAr(h){if(h==null)return'—';const ap=h<12?'صباحًا':'مساءً';let x=h%12;if(x===0)x=12;return x+' '+ap}
+function topCard(title,top,unit){return `<div class="card"><h2>${title}</h2><div class="num sm">${top?esc(ar(top.name)):'لسه مفيش'}</div><small>${top?top.count+' '+(unit||'مرة'):''}</small></div>`}
+function change(p){if(p==null)return'<small>مفيش أسبوع فات للمقارنة</small>';return `<span class="${p>=0?'up':'down'}">${p>=0?'▲':'▼'} ${Math.abs(p)}%</span> <small>عن الأسبوع اللي فات</small>`}
+
+async function load(){const pw=$('pw').value;sessionStorage.setItem('ehab_pw',pw);
+ const r=await fetch('/api/stats',{headers:{'x-stats-password':pw}});const d=await r.json();
+ if(!r.ok){$('err').textContent=d.error||'غلط';return}
+ $('login').style.display='none';$('tools').style.display='block';D=d;
+ checkNewVisits(d);render();
+ $('notifyNote').textContent=d.alertsConfigured?'تنبيه الواتساب/الويبهوك مفعّل من إعدادات Vercel.':'تنبيه الزيارة الجديدة بيظهر هنا وانت فاتح اللوحة. تنبيه واتساب حقيقي محتاج ربط ALERT_WEBHOOK_URL في Vercel.';
+}
+function checkNewVisits(d){
+ const evs=(d.events||[]).filter(e=>e.type==='pageview');
+ const newest=evs.length?Math.max(...evs.map(e=>e.t)):0;
+ if(!firstLoad&&newest>lastEventT){
+   const fresh=evs.filter(e=>e.t>lastEventT);
+   const msg='👀 زيارة جديدة! '+fresh.map(e=>(e.newVisitor?'زائر جديد':'زائر راجع')+' — '+ar(e.device)+' — من '+ar(e.source||e.referrer)+(e.geo&&e.geo!=='unknown'?' — '+e.geo:'')).join(' | ');
+   const box=$('alert');box.style.display='block';box.textContent=msg;
+   if(navigator.vibrate)navigator.vibrate(200);
+   if(window.Notification&&Notification.permission==='granted')new Notification('زيارة جديدة على البروتفوليو',{body:msg});
+ }
+ if(newest>lastEventT)lastEventT=newest;
+ firstLoad=false;
+}
+function enableNotify(){
+ if(!window.Notification){alert('المتصفح ده مش بيدعم الإشعارات');return}
+ Notification.requestPermission().then(p=>{alert(p==='granted'?'تمام، التنبيهات شغالة وانت فاتح اللوحة 🔔':'الإشعارات مش مفعّلة، التنبيه هيظهر جوه اللوحة بس')});
+}
+function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase();
+ const match=s=>!q||String(s||'').toLowerCase().includes(q);
+ const w=d.week||{days:[]};
+ const maxVisits=Math.max(1,...w.days.map(x=>x.visits));
+ const maxHour=Math.max(1,...Object.values(d.hours||{}));
+ const scrollSessions=(d.scroll&&d.scroll.sessions)||0;
+ const events=(d.events||[]).filter(e=>match(e.label)||match(e.section)||match(e.source)||match(e.geo)||match(ar(e.device))).slice(0,30);
+ $('app').innerHTML=`${d.persistent?'':'<div class="card warn">⚠️ التخزين مؤقت حاليًا لحد ما نربط Vercel KV / Upstash، الأرقام ممكن تتصفر.</div>'}
+<div class="grid"><div class="card"><div class="num">${d.uniqueVisitors||0}</div>👥 عدد الزوار<br><small>كل جهاز بيتحسب مرة واحدة بس، حتى لو دخل تاني</small></div>
+<div class="card"><div class="num">${d.totals.pageview||0}</div>إجمالي الزيارات<br><small>كل دخلة بتتحسب</small></div></div>
+<div class="grid"><div class="card"><div class="num">${d.uniqueToday||0}</div>زوار النهاردة<br><small>${d.visitsToday||0} زيارة</small></div>
+<div class="card"><div class="num">${d.uniqueYesterday||0}</div>زوار امبارح<br><small>${d.visitsYesterday||0} زيارة</small></div></div>
+<div class="grid"><div class="card"><div class="num">${d.newVisitors||0}</div>🆕 زوار جداد<br><small>أول مرة يدخلوا</small></div>
+<div class="card"><div class="num">${d.returningVisits||0}</div>↩️ زيارات راجعة<br><small>دخلوا قبل كده ورجعوا</small></div></div>
+<div class="grid"><div class="card"><div class="num">${d.uniqueMobile||0}</div>📱 زوار من تلفون</div>
+<div class="card"><div class="num">${d.uniqueDesktop||0}</div>💻 زوار من لاب</div></div>
+<div class="grid"><div class="card"><div class="num">${d.whatsappPct||0}%</div>💬 ضغطوا واتساب<br><small>${d.whatsappVisitors||0} زائر • ${d.whatsappClicks||0} ضغطة</small></div>
+<div class="card"><div class="num">${d.conversionPct||0}%</div>🎯 نسبة التحويل<br><small>${d.contactVisitors||0} زائر ضغط وسيلة تواصل (واتساب/اتصال/إيميل)</small></div></div>
+<div class="grid"><div class="card"><div class="num sm">${dur(d.avgDurationSec)}</div>⏱️ متوسط مدة البقاء<br><small>من ${d.durationSessions||0} جلسة</small></div>
+<div class="card"><div class="num">${d.bouncePct||0}%</div>🚪 معدل الارتداد<br><small>خرجوا في أقل من 10 ثواني من غير تفاعل (${d.exitSessions||0} جلسة)</small></div></div>
+<div class="grid"><div class="card"><div class="num">${d.qrVisitors||0}</div>🔳 زوار QR<br><small>${d.qrVisits||0} زيارة من الكود</small></div>
+<div class="card"><div class="num">${d.bottomVisitors||0}</div>⬇️ وصلوا لآخر الصفحة<br><small>${d.bottomPct||0}% من الزوار</small></div></div>
+<div class="grid"><div class="card"><div class="num">${d.avgClicksPerVisitor||0}</div>🖱️ متوسط الضغطات لكل زائر<br><small>${d.totals.click||0} ضغطة ÷ ${d.uniqueVisitors||0} زائر</small></div>
+<div class="card"><div class="num">${d.avgScrollPct||0}%</div>🧭 متوسط عمق التمرير</div></div>
+<div class="grid">${topCard('🏆 أكتر مشروع اتضغط',d.topProject,'ضغطة')}${topCard('🌐 أكتر مصدر جاب زوار',d.topSource,'زيارة')}</div>
+<div class="grid">${topCard('📌 أكتر قسم اتشاف',d.topSection,'مرة')}${topCard('🔘 أكتر زرار اتضغط',d.topButton,'ضغطة')}</div>
+<div class="grid"><div class="card"><h2>🕐 وقت الذروة</h2><div class="num sm">${d.peakHour?hourAr(d.peakHour.hour):'لسه مفيش'}</div><small>${d.peakHour?d.peakHour.visits+' زيارة في الساعة دي':''}</small></div>
+<div class="card"><h2>📅 أكتر يوم</h2><div class="num sm">${d.topDay?esc(d.topDay.day):'لسه مفيش'}</div><small>${d.topDay?d.topDay.visits+' زيارة':''}</small></div></div>
+<div class="card"><h2>📈 زيارات آخر 7 أيام</h2>
+ <div class="bars">${w.days.map(x=>`<div class="bar" style="height:${Math.max(3,x.visits/maxVisits*100)}%"><span>${x.visits}</span></div>`).join('')}</div>
+ <div class="barlbl">${w.days.map(x=>`<div>${esc(x.day.slice(5))}</div>`).join('')}</div></div>
+<div class="card"><h2>🕛 الزيارات حسب الساعة (بتوقيت مصر)</h2>
+ <div class="hours">${Array.from({length:24},(_,h)=>`<div class="bar" title="${hourAr(h)}: ${(d.hours||{})[h]||0}" style="height:${Math.max(3,((d.hours||{})[h]||0)/maxHour*100)}%"></div>`).join('')}</div>
+ <div class="barlbl"><div>12ص</div><div>6ص</div><div>12م</div><div>6م</div><div>11م</div></div></div>
+<div class="card"><h2>📅 تقرير الأسبوع (آخر 7 أيام)</h2>
+ <table><tr><th>اليوم</th><th>زوار</th><th>زيارات</th><th>جداد</th><th>📱</th><th>💻</th><th>واتساب</th></tr>
+ ${w.days.map(x=>`<tr><td>${esc(x.day)}</td><td><b>${x.unique}</b></td><td>${x.visits}</td><td>${x.newVisitors}</td><td>${x.mobile}</td><td>${x.desktop}</td><td>${x.whatsapp}</td></tr>`).join('')}</table>
+ <p>👥 زوار الأسبوع: <b>${w.uniqueVisitors||0}</b> ${change(w.uniqueChangePct)}<br>
+ 🔁 زيارات الأسبوع: <b>${w.visits||0}</b> ${change(w.visitsChangePct)}<br>
+ 🆕 جداد: <b>${w.newVisitors||0}</b> • 💬 ضغطات واتساب: <b>${w.whatsappClicks||0}</b> • ⏱️ متوسط البقاء: <b>${dur(w.avgDurationSec)}</b><br>
+ 🏆 أكتر مشروع: <b>${w.topProject?esc(ar(w.topProject.name))+' ('+w.topProject.count+')':'لسه مفيش'}</b> • 🌐 أكتر مصدر: <b>${w.topSource?esc(ar(w.topSource.name))+' ('+w.topSource.count+')':'لسه مفيش'}</b></p></div>
+<div class="card"><h2>🧭 عمق التمرير</h2><table>
+ ${[25,50,75,100].map(m=>`<tr><td>وصلوا ${m}% من الصفحة</td><td><b>${(d.scroll||{})[m]||0}</b></td></tr>`).join('')}
+ <tr><td>متوسط أعمق نقطة وصلوها</td><td><b>${d.avgScrollPct||0}%</b></td></tr></table>
+ <small>من ${scrollSessions} جلسة مكتملة</small></div>
+<div class="card"><h2>🗺️ الزوار حسب المحافظة / المنطقة</h2>
+ <table><tr><th>المنطقة</th><th>زوار</th><th>زيارات</th></tr>
+ ${Object.entries(d.regions||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td><b>${(d.regionVisitors||{})[k]||0}</b></td><td>${v}</td></tr>`).join('')||'<tr><td>لسه مفيش بيانات منطقة</td></tr>'}</table>
+ <small>المنطقة تقريبية من شبكة الزائر (Vercel)، ومش بتخزن IP.</small></div>
+<div class="grid"><div class="card"><h2>🌍 اللغة</h2><table>${rows(d.langs)}</table></div>
+<div class="card"><h2>🧭 المتصفح</h2><table>${rows(d.browsers)}</table></div></div>
+<div class="grid"><div class="card"><h2>📐 مقاسات الشاشات</h2><table>${rows(d.screens,10)}</table></div>
+<div class="card"><h2>🚪 صفحة الدخول</h2><table>${rows(d.landing)}</table></div></div>
+<div class="card"><h2>🕰️ أول وآخر زيارة</h2><table>
+ <tr><td>أول زيارة اتسجلت</td><td><b>${d.firstVisit?new Date(d.firstVisit).toLocaleString('ar-EG'):'لسه'}</b></td></tr>
+ <tr><td>آخر زيارة</td><td><b>${d.lastVisit?new Date(d.lastVisit).toLocaleString('ar-EG'):'لسه'}</b></td></tr></table></div>
+<div class="card"><h2>دخلوا منين؟ (المصادر)</h2><table>${rows(d.sources)}</table></div>
+<div class="card"><h2>المشاريع اللي اتضغطت</h2><table>${rows(d.projects)}</table></div>
+<div class="card"><h2>ضغطوا على إيه؟</h2><table>${rows(Object.fromEntries(Object.entries(d.clicks||{}).filter(([k])=>match(k))))}</table></div>
 <div class="card"><h2>الأقسام اللي شافوها</h2><table>${rows(d.sections)}</table></div>
-<div class="card"><h2>الزيارات حسب الجهاز</h2><table>${rows(d.devices)}</table></div>
-<div class="card"><h2>آخر الأحداث</h2><table>${(d.events||[]).slice(0,30).map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)}</td><td>${e.label||e.section||''}</td><td>${ar(e.device)}</td></tr>`).join('')}</table></div>
-<button onclick="load()">تحديث</button>`}
-if($('pw').value)load();setInterval(()=>{if($('login').style.display==='none')load()},60000);
+<div class="card"><h2>آخر الأحداث ${q?'(نتائج البحث)':''}</h2><table>${events.map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)} ${e.newVisitor?'<span class="badge">جديد</span>':''}${e.whatsapp?'<span class="badge">واتساب</span>':''}</td><td>${esc(e.project||e.label||e.section||'')}</td><td>${ar(e.device)}</td><td>${esc(ar(e.source||e.referrer||''))}</td><td>${esc(e.geo&&e.geo!=='unknown'?e.geo:'')}</td></tr>`).join('')||'<tr><td>مفيش نتائج</td></tr>'}</table></div>`;
+}
+function reportText(){const d=D,w=d.week||{};
+ return `📊 تقرير بروتفوليو إيهاب — ${new Date().toLocaleString('ar-EG')}
+👥 عدد الزوار: ${d.uniqueVisitors} (📱 ${d.uniqueMobile} تلفون / 💻 ${d.uniqueDesktop} لاب)
+🔁 إجمالي الزيارات: ${d.totals.pageview||0}
+📅 النهاردة: ${d.uniqueToday} زائر (${d.visitsToday} زيارة) • امبارح: ${d.uniqueYesterday} زائر (${d.visitsYesterday} زيارة)
+🆕 جداد: ${d.newVisitors} • ↩️ زيارات راجعة: ${d.returningVisits}
+📆 الأسبوع: ${w.uniqueVisitors} زائر / ${w.visits} زيارة
+🏆 أكتر مشروع: ${d.topProject?ar(d.topProject.name)+' ('+d.topProject.count+')':'—'}
+🌐 أكتر مصدر: ${d.topSource?ar(d.topSource.name)+' ('+d.topSource.count+')':'—'}
+🕐 وقت الذروة: ${d.peakHour?hourAr(d.peakHour.hour):'—'}
+⏱️ متوسط البقاء: ${dur(d.avgDurationSec)} • 🚪 الارتداد: ${d.bouncePct}%
+💬 ضغطوا واتساب: ${d.whatsappPct}% • 🎯 التحويل: ${d.conversionPct}%
+🔳 زوار QR: ${d.qrVisitors} • ⬇️ وصلوا للآخر: ${d.bottomVisitors} (${d.bottomPct}%)`;}
+async function copyReport(){if(!D)return;try{await navigator.clipboard.writeText(reportText());alert('اتنسخ التقرير ✅')}catch(e){prompt('انسخ التقرير:',reportText())}}
+function downloadCSV(){if(!D)return;const d=D,w=d.week||{days:[]};
+ const lines=[['المؤشر','القيمة'],
+ ['عدد الزوار',d.uniqueVisitors],['إجمالي الزيارات',d.totals.pageview||0],
+ ['زوار النهاردة',d.uniqueToday],['زوار امبارح',d.uniqueYesterday],
+ ['زوار جداد',d.newVisitors],['زيارات راجعة',d.returningVisits],
+ ['زوار تلفون',d.uniqueMobile],['زوار لاب',d.uniqueDesktop],
+ ['نسبة واتساب %',d.whatsappPct],['نسبة التحويل %',d.conversionPct],
+ ['متوسط البقاء (ثانية)',d.avgDurationSec],['الارتداد %',d.bouncePct],
+ ['متوسط الضغطات لكل زائر',d.avgClicksPerVisitor],['زوار QR',d.qrVisitors],['وصلوا للآخر',d.bottomVisitors],
+ [],['اليوم','زوار','زيارات','جداد','تلفون','لاب','واتساب'],
+ ...w.days.map(x=>[x.day,x.unique,x.visits,x.newVisitors,x.mobile,x.desktop,x.whatsapp])];
+ const csv='\ufeff'+lines.map(r=>r.map(c=>`"${String(c==null?'':c).replace(/"/g,'""')}"`).join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='ehab-stats-'+(d.today||'')+'.csv';a.click();URL.revokeObjectURL(a.href);}
+if($('pw').value)load();
+setInterval(()=>{if(D&&document.visibilityState==='visible')load()},30000); // live-ish: new-visit alert within ~30s while dashboard is open
 </script></body></html>
