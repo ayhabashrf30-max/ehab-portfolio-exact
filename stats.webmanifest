@@ -1,0 +1,17 @@
+{
+  "name": "Ehab Stats",
+  "short_name": "Ehab Stats",
+  "start_url": "/stats.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#120826",
+  "theme_color": "#120826",
+  "icons": [
+    {
+      "src": "/assets/img/portrait.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
