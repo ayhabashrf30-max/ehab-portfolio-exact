@@ -10,8 +10,11 @@
  var touch=(navigator.maxTouchPoints||0)>0;
  var smallScreen=Math.min(screen.width||9999,screen.height||9999)<=820;
  var isMobile=uaMobile||hintMobile||(touch&&smallScreen);
+ // Bot/automation signals from the browser itself (server double-checks the UA):
+ var botSuspect=!!navigator.webdriver||/bot|crawler|spider|headless|phantom|puppeteer|playwright|selenium|lighthouse|facebookexternalhit|preview/i.test(ua);
  var base={visitor:vid,session:sid,referrer:document.referrer?new URL(document.referrer).hostname:'direct',device:isMobile?'mobile':'desktop',lang:navigator.language,screen:screen.width+'x'+screen.height,utm:new URLSearchParams(location.search).get('utm_source')||''};
  function send(type,extra){var body=JSON.stringify(Object.assign({},base,{type:type},extra||{}));if(navigator.sendBeacon)navigator.sendBeacon('/api/track',new Blob([body],{type:'application/json'}));else fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true}).catch(function(){})}
+ if(botSuspect){send('pageview',{label:location.pathname,bot:true});return} // counted as excluded bot only, nothing else tracked
  send('pageview',{label:location.pathname});
 
  // Clicks: label (top button) + which project + WhatsApp flag
