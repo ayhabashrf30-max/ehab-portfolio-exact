@@ -49,6 +49,32 @@ function geoOf(headers){
   if(country==='unknown'||!country)return 'unknown';
   return place?`${country} / ${place}`:country;
 }
+
+// ---- Bot filter: real people only ----
+// Known crawlers / link-preview fetchers / SEO & AI bots / headless browsers /
+// HTTP clients / uptime monitors are NOT counted in any human stat and never
+// trigger alerts. They only bump a separate "excluded bots" counter so Ehab
+// can see the filter is working. Real in-app browsers (Facebook FBAN/FBAV,
+// Instagram, TikTok, WhatsApp in-app Chrome) are NOT flagged — only the
+// preview fetchers (facebookexternalhit, WhatsApp/<version>, etc.) are.
+const BOT_RULES=[
+ [/googlebot|bingbot|yandex|baiduspider|duckduckbot|applebot|slurp|ia_archiver|archive\.org_bot/i,'محرك بحث'],
+ [/facebookexternalhit|facebot|twitterbot|linkedinbot|slackbot|telegrambot|discordbot|pinterestbot|redditbot|vkshare|skypeuripreview|whatsapp\/[0-9]/i,'معاينة رابط (سوشيال)'],
+ [/ahrefs|semrush|mj12bot|dotbot|petalbot|bytespider|blexbot|dataforseo|screaming frog|seobility|serpstat/i,'أداة SEO'],
+ [/gptbot|chatgpt-user|oai-searchbot|claudebot|claude-web|anthropic|ccbot|perplexitybot|google-extended|cohere-ai|meta-externalagent|amazonbot|applebot-extended/i,'بوت ذكاء اصطناعي'],
+ [/headlesschrome|headless|phantomjs|puppeteer|playwright|selenium|webdriver|lighthouse|pagespeed|gtmetrix|webpagetest/i,'متصفح آلي / فحص'],
+ [/uptimerobot|pingdom|statuscake|site24x7|betteruptime|healthcheck|monitor/i,'مراقبة موقع'],
+ [/curl\/|wget\/|python-requests|python-urllib|go-http-client|okhttp|axios\/|node-fetch|java\/|libwww|httpclient|scrapy|mechanize/i,'أداة برمجية'],
+ [/\bbot\b|crawler|spider|crawl|scraper|fetcher|preview|validator|checker/i,'بوت عام'],
+];
+function botReason(ua,body){
+  const u=String(ua||'').trim();
+  if(body&&body.bot)return 'متصفح آلي / فحص';       // client flagged navigator.webdriver etc.
+  if(u.length<10)return 'من غير متصفح حقيقي';      // empty / junk User-Agent
+  for(const[re,reason]of BOT_RULES)if(re.test(u))return reason;
+  return null; // real person
+}
+
 // Optional WhatsApp/webhook alert: set ALERT_WEBHOOK_URL in Vercel env.
 // Works with e.g. CallMeBot's WhatsApp API URL (needs Ehab's own phone+apikey in the URL)
 // or any webhook that accepts JSON. Without it, alerts only show inside the dashboard.
@@ -76,6 +102,16 @@ export default async function handler(req,res){
  const geo=geoOf(req.headers); const browser=browserOf(req.headers['user-agent']);
  const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session};
  try{
+  const bot=botReason(req.headers['user-agent'],b);
+  if(bot){
+    // Excluded from ALL human numbers/alerts/events; counted separately only.
+    if(type==='pageview'){
+      await hincr('ehab:bots','total');
+      await hincr('ehab:bots:day',day);
+      await hincr('ehab:bots:reason',bot);
+    }
+    return res.status(204).end();
+  }
   if(type==='pageview'){
     await hincr('ehab:totals','pageview'); // إجمالي الزيارات (every entry counts)
     await hincr('ehab:dayvisits',day);    // visits per Egypt day (today/yesterday/week)

@@ -12,9 +12,9 @@ export default async function handler(req,res){
  const last7=Array.from({length:7},(_,i)=>shiftDay(today,-(6-i))); // oldest..today
  const prev7=Array.from({length:7},(_,i)=>shiftDay(today,-(13-i)));
 
- const [totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,duration,scroll,waday,browsers,screens,meta,landing,exitStats,events,
+ const [totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,duration,scroll,waday,browsers,screens,meta,landing,exitStats,bots,botsDay,botReasons,events,
         uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday,uniqueYesterday,whatsappVisitors,contactVisitors,qrVisitors,bottomVisitors]=await Promise.all(
-   ['ehab:totals','ehab:dayvisits','ehab:referrers','ehab:sources','ehab:devices','ehab:langs','ehab:clicks','ehab:sections','ehab:projects','ehab:regions','ehab:hours','ehab:duration','ehab:scroll','ehab:waday','ehab:browsers','ehab:screens','ehab:meta','ehab:landing','ehab:exit'].map(hgetall)
+   ['ehab:totals','ehab:dayvisits','ehab:referrers','ehab:sources','ehab:devices','ehab:langs','ehab:clicks','ehab:sections','ehab:projects','ehab:regions','ehab:hours','ehab:duration','ehab:scroll','ehab:waday','ehab:browsers','ehab:screens','ehab:meta','ehab:landing','ehab:exit','ehab:bots','ehab:bots:day','ehab:bots:reason'].map(hgetall)
    .concat([recent(),scard('ehab:visitors'),scard('ehab:visitors:mobile'),scard('ehab:visitors:desktop'),
             scard('ehab:visitors:day:'+today),scard('ehab:visitors:day:'+yesterday),scard('ehab:visitors:whatsapp'),scard('ehab:visitors:contact'),scard('ehab:visitors:qr'),scard('ehab:visitors:bottom')]));
 
@@ -71,6 +71,7 @@ export default async function handler(req,res){
    bouncePct:exitStats.total?Math.round((exitStats.bounce||0)/exitStats.total*100):0,exitSessions:exitStats.total||0,
    bottomVisitors,bottomPct:uniqueVisitors?Math.round(bottomVisitors/uniqueVisitors*100):0,
    avgClicksPerVisitor:uniqueVisitors?Math.round((totals.click||0)/uniqueVisitors*10)/10:0,
+   botVisits:bots.total||0,botsToday:botsDay[today]||0,botReasons,
    week,alertsConfigured:Boolean(process.env.ALERT_WEBHOOK_URL),
    generatedAt:new Date().toISOString(),
  });
