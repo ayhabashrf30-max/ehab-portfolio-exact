@@ -48,7 +48,7 @@ window.SITE = {
       scroll: 'Scroll',
 
       aboutKicker: 'About me',
-      aboutTitle: 'Built for the phone first.',
+      aboutTitle: 'Real work, real people.',
       aboutBody: 'I\u2019m a Computer Science student from Kafr El Sheikh, Egypt, building real products people actually use: a medical directory for my city, wedding invitations couples share with pride, and systems that keep important data safe. I care how it looks on your phone, not just how it compiles.',
       stats: [
         { value: '5',    label: 'live sites' },
@@ -106,7 +106,7 @@ window.SITE = {
       scroll: 'انزل',
 
       aboutKicker: 'عني',
-      aboutTitle: 'مبني للموبايل الأول.',
+      aboutTitle: 'شغل حقيقي لناس حقيقية.',
       aboutBody: 'طالب علوم حاسب من كفر الشيخ، ببني حاجات حقيقية الناس بتستخدمها فعلًا: دليل طبي لمدينتي، دعوات فرح الناس بتفتخر إنها تبعتها، وأنظمة بتحفظ بيانات مهمة. يهمني شكل الحاجة على موبايلك، مش بس إن الكود يشتغل.',
       stats: [
         { value: '٥',      label: 'مواقع شغالة' },
