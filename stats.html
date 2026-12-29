@@ -4,15 +4,19 @@ body{margin:0;font-family:system-ui;background:#120826;color:#f3ead9;padding:18p
 <div id="login" class="card"><input id="pw" type="password" placeholder="كلمة السر"><button onclick="load()">دخول</button><p id="err"></p></div><div id="app"></div>
 <script>
 const $=id=>document.getElementById(id);$('pw').value=sessionStorage.getItem('ehab_pw')||'';
-function rows(o){return Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('')||'<tr><td>لسه مفيش</td></tr>'}
+const AR={mobile:'📱 تلفون',desktop:'💻 لاب / كمبيوتر',direct:'مباشر (من غير لينك)',pageview:'دخول',click:'ضغطة',section:'شاف قسم'};
+function ar(k){return AR[k]||k}
+function rows(o){return Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${ar(k)}</td><td><b>${v}</b></td></tr>`).join('')||'<tr><td>لسه مفيش</td></tr>'}
 async function load(){const pw=$('pw').value;sessionStorage.setItem('ehab_pw',pw);const r=await fetch('/api/stats',{headers:{'x-stats-password':pw}});const d=await r.json();if(!r.ok){$('err').textContent=d.error||'غلط';return}$('login').style.display='none';
 $('app').innerHTML=`${d.persistent?'':'<div class="card warn">⚠️ التخزين مؤقت حاليًا لحد ما نربط Vercel KV / Upstash، الأرقام ممكن تتصفر.</div>'}
-<div class="grid"><div class="card"><div class="num">${d.totals.pageview||0}</div>زيارة</div><div class="card"><div class="num">${d.totals.click||0}</div>ضغطة</div></div>
+<div class="grid"><div class="card"><div class="num">${d.uniqueVisitors||0}</div>👥 عدد الزوار<br><small>كل جهاز بيتحسب مرة واحدة بس، حتى لو دخل تاني</small></div><div class="card"><div class="num">${d.totals.pageview||0}</div>إجمالي الزيارات<br><small>كل دخلة بتتحسب</small></div></div>
+<div class="grid"><div class="card"><div class="num">${d.uniqueMobile||0}</div>📱 زوار من تلفون</div><div class="card"><div class="num">${d.uniqueDesktop||0}</div>💻 زوار من لاب</div></div>
+<div class="grid"><div class="card"><div class="num">${d.uniqueToday||0}</div>زوار النهاردة</div><div class="card"><div class="num">${d.totals.click||0}</div>ضغطة</div></div>
 <div class="card"><h2>دخلوا منين؟</h2><table>${rows(d.referrers)}</table></div>
 <div class="card"><h2>ضغطوا على إيه؟</h2><table>${rows(d.clicks)}</table></div>
 <div class="card"><h2>الأقسام اللي شافوها</h2><table>${rows(d.sections)}</table></div>
-<div class="card"><h2>الأجهزة</h2><table>${rows(d.devices)}</table></div>
-<div class="card"><h2>آخر الأحداث</h2><table>${(d.events||[]).slice(0,30).map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${e.type}</td><td>${e.label||e.section||''}</td><td>${e.device}</td></tr>`).join('')}</table></div>
+<div class="card"><h2>الزيارات حسب الجهاز</h2><table>${rows(d.devices)}</table></div>
+<div class="card"><h2>آخر الأحداث</h2><table>${(d.events||[]).slice(0,30).map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)}</td><td>${e.label||e.section||''}</td><td>${ar(e.device)}</td></tr>`).join('')}</table></div>
 <button onclick="load()">تحديث</button>`}
 if($('pw').value)load();setInterval(()=>{if($('login').style.display==='none')load()},60000);
 </script></body></html>
