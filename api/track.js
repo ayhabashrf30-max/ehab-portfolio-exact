@@ -1,4 +1,4 @@
-import {hincr,pushRecent,clean,persistent,sadd,cairoNow,hsetnx,hset,hget} from './_store.js';
+import {hincr,pushRecent,clean,persistent,sadd,cairoNow,hsetnx,hset,hget,hdel} from './_store.js';
 
 function deviceFromUA(ua){
   // Server-side check from the real User-Agent header (authoritative over client guess)
@@ -205,7 +205,7 @@ async function alert(text){
 export default async function handler(req,res){
  if(req.method!=='POST')return res.status(405).json({error:'POST only'});
  let b=req.body; if(typeof b==='string'){try{b=JSON.parse(b)}catch{b={}}}
- const type=clean(b.type,20); if(!['pageview','click','section','duration','scroll','exit'].includes(type))return res.status(400).json({error:'bad type'});
+ const type=clean(b.type,20); if(!['pageview','click','section','duration','scroll','exit','heartbeat'].includes(type))return res.status(400).json({error:'bad type'});
  const {day,hour}=cairoNow(); // Egypt time, not UTC
  const uaDevice=deviceFromUA(req.headers['user-agent']);
  // Mobile wins: if either server UA or client (touch/small screen) says phone, it's a phone
@@ -219,7 +219,7 @@ export default async function handler(req,res){
  const modelInfo=modelLabel(hintModel||b.model,req.headers['user-agent']);
  const phoneModel=device==='mobile'?(modelInfo.model||'تلفون (الموديل مش ظاهر)'):(modelInfo.model||'');
  const os=osOf(req.headers['user-agent'],b.platform);
- const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,phoneModel,phoneBrand:modelInfo.brand||undefined,os:os||undefined,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
+ const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,phoneModel,phoneBrand:modelInfo.brand||undefined,os:os||undefined,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,visitor:(visitor&&visitor!=='unknown')?visitor:undefined,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
  const ident=(visitor&&visitor!=='unknown')?deviceIdentity(visitor):{code:'',color:''};
  if(ident.code){ev.deviceCode=ident.code;ev.deviceColor=ident.color}
  try{
@@ -232,6 +232,23 @@ export default async function handler(req,res){
       await hincr('ehab:bots:reason',bot);
     }
     return res.status(204).end();
+  }
+  // Live presence («موجودين دلوقتي»): last-seen per visitor, refreshed by
+  // pageview/click/section/heartbeat. NEVER touches any counter, so
+  // heartbeats cannot inflate visits/visitors/clicks. Dashboard shows
+  // entries seen within ~60s; older entries are pruned there.
+  async function touchLive(section){
+    if(!visitor||visitor==='unknown')return;
+    let prev={};try{prev=JSON.parse(await hget('ehab:live',visitor)||'{}')}catch{prev={}}
+    const entry={t:Date.now(),visitor,code:ident.code,color:ident.color,device,phoneModel,os:os||'',browser,source,geo,
+      kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs),
+      section:clean(section||prev.section||'',50)==='unknown'?'':clean(section||prev.section||'',50)};
+    await hset('ehab:live',visitor,JSON.stringify(entry));
+  }
+  if(type==='heartbeat'){
+    if(b.hidden){if(visitor&&visitor!=='unknown')await hdel('ehab:live',visitor)}
+    else await touchLive(b.section);
+    return res.status(204).end(); // presence only — no counters, no recent-event entry
   }
   if(type==='pageview'){
     await hincr('ehab:totals','pageview'); // إجمالي الزيارات (every entry counts)
@@ -300,7 +317,8 @@ export default async function handler(req,res){
       await hincr('ehab:totals','whatsappClicks');
       await hincr('ehab:waday',day);
       if(visitor&&visitor!=='unknown')await sadd('ehab:visitors:whatsapp',visitor); // for WhatsApp %
-      await alert(`💬 حد ضغط زر واتساب على البروتفوليو (${device==='mobile'?'تلفون':'لاب'})`);
+      const ownerName=(visitor&&visitor!=='unknown')?await hget('ehab:deviceNames',visitor):null;
+      await alert(`💬 ${ownerName?ownerName+' ضغط':'حد ضغط'} زر واتساب على البروتفوليو (${device==='mobile'?(phoneModel||'تلفون'):'لاب'})`);
     }
   }
   if(type==='section'){await hincr('ehab:totals','section');await hincr('ehab:sections',ev.section)} // top section
@@ -321,12 +339,14 @@ export default async function handler(req,res){
     const pct=Math.max(0,Math.min(100,Math.round(Number(b.pct)||0)));
     if(!b.final&&[25,50,75,100].includes(pct))await hincr('ehab:scroll',String(pct));
     if(pct===100&&visitor&&visitor!=='unknown')await sadd('ehab:visitors:bottom',visitor); // reached bottom, unique
+    if(pct===100&&!b.final)await pushRecent({...ev,label:'وصل لآخر الصفحة'}); // for digest/recent only, no extra counter
     if(b.final&&session&&session!=='unknown'&&await sadd('ehab:scroll:sessions',session)){
       await hincr('ehab:scroll','sessions');await hincr('ehab:scroll','maxTotal',pct);
     }
     return res.status(204).end();
   }
   if(type==='exit'){
+    if(visitor&&visitor!=='unknown')await hdel('ehab:live',visitor);
     // Bounce = left in under 10 visible seconds with no click and barely any scroll
     if(session&&session!=='unknown'&&await sadd('ehab:exit:sessions',session)){
       await hincr('ehab:exit','total');
@@ -335,6 +355,7 @@ export default async function handler(req,res){
     }
     return res.status(204).end();
   }
+  if(type==='pageview'||type==='click'||type==='section')await touchLive(type==='section'?ev.section:b.section);
   await pushRecent(ev);
   res.status(204).end();
  }catch(e){res.status(500).json({error:'storage unavailable',persistent})}

@@ -32,4 +32,5 @@ export function shiftDay(day,delta){
   const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10);
 }
 export async function hget(key,field){if(persistent)return redis(['HGET',key,field]);const h=mem.hashes.get(key)||{};return field in h?h[field]:null}
+export async function hdel(key,field){if(persistent)return redis(['HDEL',key,field]);const h=mem.hashes.get(key)||{};const had=field in h;delete h[field];mem.hashes.set(key,h);return had?1:0}
 export async function hgetallRaw(key){if(persistent){const a=await redis(['HGETALL',key])||[];const o={};for(let i=0;i<a.length;i+=2)o[a[i]]=a[i+1];return o}return mem.hashes.get(key)||{}}
