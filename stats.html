@@ -46,7 +46,7 @@ button.saveName{padding:9px 12px;font-size:14px;white-space:nowrap;margin:0}
 <script>
 const $=id=>document.getElementById(id);$('pw').value=sessionStorage.getItem('ehab_pw')||'';
 let D=null,lastEventT=0,firstLoad=true;
-const AR={mobile:'📱 تلفون',desktop:'💻 لاب / كمبيوتر',direct:'مباشر (من غير لينك)',pageview:'دخول',click:'ضغطة',section:'شاف قسم',scroll:'وصل لآخر الصفحة',heartbeat:'موجود دلوقتي',
+const AR={mobile:'📱 تلفون',desktop:'💻 لاب / كمبيوتر',direct:'مباشر (من غير لينك)',pageview:'دخول',click:'ضغطة',section:'شاف قسم',scroll:'وصل لآخر الصفحة',heartbeat:'موجود دلوقتي','twet-visit':'دخل لينك التتبع',
  whatsapp:'واتساب',facebook:'فيسبوك',instagram:'إنستجرام',tiktok:'تيك توك',google:'جوجل',linkedin:'لينكدإن',github:'GitHub',mostaql:'مستقل',x:'إكس',telegram:'تيليجرام',qr:'QR',twet:'تويت لينك',unknown:'غير معروف'};
 function ar(k){return AR[k]||k}
 const SECTION_AR={hero:'أول الصفحة',home:'أول الصفحة',about:'عنه',work:'الأعمال',works:'الأعمال',projects:'الأعمال',services:'الخدمات',studio:'العرض الحي',contact:'التواصل',reach:'روابط التواصل فوق',footer:'آخر الصفحة'};
@@ -75,7 +75,7 @@ function snapshotMetrics(d){const m={};const put=(k,v)=>{if(typeof v==='number'&
  put('newVisitors',d.newVisitors);put('returningVisits',d.returningVisits);put('uniqueMobile',d.uniqueMobile);put('uniqueDesktop',d.uniqueDesktop);
  put('durationSessions',d.durationSessions);put('exitSessions',d.exitSessions);put('qrVisitors',d.qrVisitors);put('qrVisits',d.qrVisits);
  put('bottomVisitors',d.bottomVisitors);put('scrollSessions',(d.scroll||{}).sessions);
- put('repeatDevices',d.repeatDevices);put('twetVisitors',d.twetVisitors);put('twetVisits',d.twetVisits);put('twetClicks',d.twetClicks);put('twetClickVisitors',d.twetClickVisitors);put('mapVisitors',mapData(d).egyptVisitors);put('mapForeignVisitors',mapData(d).foreignVisitors);put('returnedAnotherDayDevices',d.returnedAnotherDayDevices);
+ put('repeatDevices',d.repeatDevices);put('twetVisitors',d.twetVisitors);put('twetVisits',d.twetVisits);put('twetClicks',d.twetClicks);put('twetClickVisitors',d.twetClickVisitors);put('twetLinkVisitors',d.twetLinkVisitors);put('twetLinkVisits',d.twetLinkVisits);put('twetLinkVisitorsToday',d.twetLinkVisitorsToday);put('twetLinkVisitsToday',d.twetLinkVisitsToday);put('mapVisitors',mapData(d).egyptVisitors);put('mapForeignVisitors',mapData(d).foreignVisitors);put('returnedAnotherDayDevices',d.returnedAnotherDayDevices);
  const w=d.week||{};put('weekUnique',w.uniqueVisitors);put('weekVisits',w.visits);put('weekNew',w.newVisitors);put('weekWhatsapp',w.whatsappClicks);
  (w.days||[]).forEach(x=>{put('weekDay.'+x.day+'.unique',x.unique);put('weekDay.'+x.day+'.visits',x.visits);put('weekDay.'+x.day+'.new',x.newVisitors);put('weekDay.'+x.day+'.mobile',x.mobile);put('weekDay.'+x.day+'.desktop',x.desktop);put('weekDay.'+x.day+'.whatsapp',x.whatsapp)});
  (d.deviceList||[]).forEach(x=>{if(x.id)put('device.'+x.id+'.visits',x.visits)});
@@ -83,6 +83,7 @@ function snapshotMetrics(d){const m={};const put=(k,v)=>{if(typeof v==='number'&
  map('sources',d.sources);map('projects',d.projects);map('clicks',d.clicks);map('sections',d.sections);
  map('models',d.models);map('modelVisitors',d.modelVisitors);map('regions',d.regions);map('regionVisitors',d.regionVisitors);
  map('langs',d.langs);map('browsers',d.browsers);map('screens',d.screens);map('landing',d.landing);
+ map('twetLinkSources',d.twetLinkSources);
  map('hours',d.hours);map('dayvisits',d.dayvisits);map('scroll',d.scroll);map('devices',d.devices);
  return m}
 function baselineState(snapshot,stored,session,now){
@@ -180,12 +181,13 @@ function mapHtml(d,match){
 function digestGroups(events,since){const groups=new Map();
  (events||[]).filter(e=>e.t>since).slice().sort((a,b)=>a.t-b.t).forEach(e=>{
   const key=e.visitor||e.deviceCode||('x'+e.t);
-  if(!groups.has(key))groups.set(key,{key,ownerName:'',code:'',color:'',model:'',device:'',source:'',geo:'',kom:false,kfs:false,entries:0,clicks:[],whatsapp:0,sections:new Set(),bottom:false,lastT:e.t});
+  if(!groups.has(key))groups.set(key,{key,ownerName:'',code:'',color:'',model:'',device:'',source:'',geo:'',kom:false,kfs:false,entries:0,clicks:[],whatsapp:0,sections:new Set(),bottom:false,twetLink:0,lastT:e.t});
   const g=groups.get(key);g.lastT=Math.max(g.lastT,e.t);
   if(e.ownerName)g.ownerName=e.ownerName;if(e.deviceCode)g.code=e.deviceCode;if(e.deviceColor)g.color=e.deviceColor;
   if(e.phoneModel)g.model=e.phoneModel;if(e.device)g.device=e.device;if(e.source)g.source=e.source;
   if(e.geo)g.geo=e.geo;if(e.kom)g.kom=true;if(e.kfs)g.kfs=true;
   if(e.type==='pageview')g.entries++;
+  else if(e.type==='twet-visit')g.twetLink++;
   else if(e.type==='click'){if(e.whatsapp)g.whatsapp++;else g.clicks.push(e.project||e.label||'زرار')}
   else if(e.type==='section'&&e.section)g.sections.add(e.section);
   else if(e.type==='scroll')g.bottom=true;});
@@ -197,6 +199,7 @@ function digestHtml(d){let inner='';
   if(!groups.length)inner='<p>مفيش جديد من آخر مرة شفت ✅</p>';
   else inner=groups.map(g=>{const acts=[];
     if(g.entries)acts.push(enteredAr(g.entries));
+    if(g.twetLink)acts.push('دخل لينك التتبع (تويت لينك)'+(g.twetLink>1?' ×'+g.twetLink:''));
     if(g.whatsapp)acts.push('ضغط واتساب'+(g.whatsapp>1?' ×'+g.whatsapp:''));
     [...new Set(g.clicks)].slice(0,3).forEach(c=>acts.push('ضغط على «'+esc(c)+'»'));
     if(g.sections.size)acts.push('شاف '+g.sections.size+' قسم');
@@ -211,17 +214,30 @@ function liveHtml(d,match){const list=(d.liveNow||[]).filter(x=>match(x.ownerNam
  return `<div class="card"><h2>🟢 موجودين في الموقع دلوقتي (${(d.liveNow||[]).length})</h2>${body}<small>بيظهر اللي فتح الموقع ولسه قاعد فيه (إشارة كل 20 ثانية، وبيختفي بعد حوالي دقيقة من الخروج).</small></div>`}
 function twetHtml(d,match){const list=(d.twetDevices||[]).filter(m=>match(m.ownerName)||match(m.code)||match(m.phoneModel)||match('تويت لينك'));
  const rows=list.length?list.map(m=>`<div class="digestLine">${m.color?`<span class="dot" style="background:${esc(m.color)}"></span>`:''}${m.ownerName?'<b>'+esc(m.ownerName)+'</b> <small>('+esc(m.code||'')+')</small>':'<b>'+esc(m.code||'جهاز')+'</b>'} ${ar(m.device)}${m.phoneModel?' <small>📱 '+esc(m.phoneModel)+(m.os?' • '+esc(m.os):'')+'</small>':''}<br><small>${m.twetFrom?'دخل من تويت لينك':''}${m.twetFrom&&m.twetClicks?' • ':''}${m.twetClicks?'ضغط على تويت لينك من هنا ×'+m.twetClicks:''} • آخر دخول ${m.lastT?new Date(m.lastT).toLocaleString('ar-EG'):'—'}</small>${m.id?`<div class="nameRow"><input class="devName" data-id="${esc(m.id)}" value="${esc(m.ownerName||'')}" placeholder="اسم صاحب الجهاز" maxlength="40" oninput="this.dataset.dirty=1"><button class="saveName" onclick="saveName(this)">حفظ الاسم</button></div>`:''}</div>`).join('')
-  :'<p>لسه مفيش حد دخل من تويت لينك أو ضغط عليه من هنا. العدّ بيبدأ من نشر التحديث ده.</p>';
- return `<div class="card"><h2>🔗 تويت لينك</h2><div class="grid">
- <div class="card"><div class="num">${d.twetVisitors||0}</div>زوار دخلوا من تويت لينك${delta('twetVisitors')}<small>${d.twetVisits||0}${deltaInline('twetVisits')} زيارة منه</small></div>
+  :'<p>لسه مفيش حد دخل من تويت لينك أو ضغط عليه من هنا.</p>';
+ const linkList=(d.twetLinkDevices||[]).filter(m=>match(m.ownerName)||match(m.code)||match(m.phoneModel)||match(m.geo)||match('لينك التتبع')||(m.kom&&match('الكوم الطويل'))||(m.kfs&&match('كفر الشيخ')));
+ const linkRows=linkList.length?linkList.map(m=>`<div class="digestLine">${m.color?`<span class="dot" style="background:${esc(m.color)}"></span>`:''}${m.ownerName?'<b>'+esc(m.ownerName)+'</b> <small>('+esc(m.code||'')+')</small>':'<b>'+esc(m.code||'جهاز')+'</b>'} ${ar(m.device)}${m.phoneModel?' <small>📱 '+esc(m.phoneModel)+(m.os?' • '+esc(m.os):'')+'</small>':''}${(m.visits||0)>1?' <span class="redbadge">🔴 راجع ×'+m.visits+'</span>':''}<br><small>دخل لينك التتبع ${m.visits||0} مرة • من ${esc(ar(m.source||''))}${m.kom?' • 📍 الكوم الطويل':m.kfs?' • كفر الشيخ':m.geo&&m.geo!=='unknown'?' • '+esc(m.geo):''} • آخر دخول ${m.lastT?new Date(m.lastT).toLocaleString('ar-EG'):'—'}</small>${m.id?`<div class="nameRow"><input class="devName" data-id="${esc(m.id)}" value="${esc(m.ownerName||'')}" placeholder="اسم صاحب الجهاز" maxlength="40" oninput="this.dataset.dirty=1"><button class="saveName" onclick="saveName(this)">حفظ الاسم</button></div>`:''}</div>`).join('')
+  :'<p>لسه مفيش حد دخل لينك التتبع. حط اللينك ده في بايو الإنستا بدل لينك تويت على طول، وكل اللي يدخل منه هيظهر هنا باسمه (لو مسمي جهازه) ونوع تلفونه ومكانه.</p>';
+ const srcRows=Object.entries(d.twetLinkSources||{}).sort((a,b)=>b[1]-a[1])
+  .map(([k,v])=>`<tr><td>${esc(ar(k))}</td><td><b>${v}</b>${delta('twetLinkSources.'+k)}</td></tr>`).join('');
+ return `<div class="card"><h2>🔗 تويت لينك</h2>
+ <div class="card"><h2>👀 لينك التتبع بتاعك</h2>
+ <p><small>اللينك اللي تحطه في البايو: <b dir="ltr">ehab-portfolio-exact.vercel.app/e7abashraf</b> — اللي يدخل منه بيتحول على تويت لينك بتاعك على طول، وبيتسجل هنا. العدّ ده لوحده ومش بيزود زوار البروتفوليو.</small></p>
+ <div class="grid">
+ <div class="card"><div class="num">${d.twetLinkVisitors||0}</div>زوار دخلوا لينك التتبع${delta('twetLinkVisitors')}<small>${d.twetLinkVisits||0}${deltaInline('twetLinkVisits')} دخلة إجمالي • النهاردة ${d.twetLinkVisitorsToday||0}${deltaInline('twetLinkVisitorsToday')} زائر (${d.twetLinkVisitsToday||0}${deltaInline('twetLinkVisitsToday')} دخلة)</small></div>
+ <div class="card"><h2>دخلوا لينك التتبع منين؟</h2>${srcRows?`<table>${srcRows}</table>`:'<p>لسه مفيش</p>'}</div></div>
+ ${linkRows}</div>
+ <div class="grid">
+ <div class="card"><div class="num">${d.twetVisitors||0}</div>زوار دخلوا البروتفوليو من تويت لينك${delta('twetVisitors')}<small>${d.twetVisits||0}${deltaInline('twetVisits')} زيارة منه</small></div>
  <div class="card"><div class="num">${d.twetClicks||0}</div>ضغطات على تويت لينك من البروتفوليو${delta('twetClicks')}<small>${d.twetClickVisitors||0}${deltaInline('twetClickVisitors')} زائر ضغط</small></div></div>
- ${rows}<small>الاسم بيظهر لو سمّيت الجهاز قبل كده، ونوع التلفون من متصفح الزائر. اللي يدخل من تويت لينك بيتحسب مصدره «تويت لينك».</small></div>`}
+ ${rows}<small>الاسم بيظهر لو سمّيت الجهاز قبل كده، ونوع التلفون من متصفح الزائر. اللي يدخل البروتفوليو من تويت لينك بيتحسب مصدره «تويت لينك». اسم حساب تويت نفسه مش بيظهر — اللي بيظهر اسم الجهاز اللي انت مسميه.</small></div>`}
 function nameOverrides(){try{return JSON.parse(localStorage.getItem('ehab_device_names')||'{}')}catch(e){return{}}}
 function applyNameOverrides(d){const ov=nameOverrides();const fix=(id,cur)=>cur||ov[id]||'';
  (d.deviceList||[]).forEach(m=>{m.ownerName=fix(m.id,m.ownerName)});
  (d.events||[]).forEach(e=>{e.ownerName=fix(e.visitor,e.ownerName)});
  (d.liveNow||[]).forEach(x=>{x.ownerName=fix(x.visitor,x.ownerName)});
- (d.twetDevices||[]).forEach(m=>{m.ownerName=fix(m.id,m.ownerName)});return d}
+ (d.twetDevices||[]).forEach(m=>{m.ownerName=fix(m.id,m.ownerName)});
+ (d.twetLinkDevices||[]).forEach(m=>{m.ownerName=fix(m.id,m.ownerName)});return d}
 async function saveName(btn){const input=btn.parentElement.querySelector('.devName');if(!input)return;
  const id=input.dataset.id,name=input.value.trim();
  btn.disabled=true;btn.textContent='بيحفظ...';
