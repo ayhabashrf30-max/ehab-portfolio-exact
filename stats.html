@@ -55,7 +55,7 @@ function checkNewVisits(d){
  const newest=evs.length?Math.max(...evs.map(e=>e.t)):0;
  if(!firstLoad&&newest>lastEventT){
    const fresh=evs.filter(e=>e.t>lastEventT);
-   const msg='👀 زيارة جديدة! '+fresh.map(e=>(e.newVisitor?'زائر جديد':'زائر راجع')+' — '+ar(e.device)+' — من '+ar(e.source||e.referrer)+(e.geo&&e.geo!=='unknown'?' — '+e.geo:'')).join(' | ');
+   const msg='👀 زيارة جديدة! '+fresh.map(e=>(e.newVisitor?'زائر جديد':'زائر راجع')+' — '+(e.phoneModel||ar(e.device))+' — من '+ar(e.source||e.referrer)+(e.geo&&e.geo!=='unknown'?' — '+e.geo:'')).join(' | ');
    const box=$('alert');box.style.display='block';box.textContent=msg;
    if(navigator.vibrate)navigator.vibrate(200);
    if(window.Notification&&Notification.permission==='granted')new Notification('زيارة جديدة على البروتفوليو',{body:msg});
@@ -73,7 +73,7 @@ function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase
  const maxVisits=Math.max(1,...w.days.map(x=>x.visits));
  const maxHour=Math.max(1,...Object.values(d.hours||{}));
  const scrollSessions=(d.scroll&&d.scroll.sessions)||0;
- const events=(d.events||[]).filter(e=>match(e.label)||match(e.section)||match(e.source)||match(e.geo)||match(e.deviceCode)||match(ar(e.device))||(e.kom&&match('الكوم الطويل'))||(e.kfs&&match('كفر الشيخ'))).slice(0,30);
+ const events=(d.events||[]).filter(e=>match(e.label)||match(e.section)||match(e.source)||match(e.geo)||match(e.deviceCode)||match(e.phoneModel)||match(e.phoneBrand)||match(ar(e.device))||(e.kom&&match('الكوم الطويل'))||(e.kfs&&match('كفر الشيخ'))).slice(0,30);
  $('app').innerHTML=`${d.persistent?'':'<div class="card warn">⚠️ التخزين مؤقت حاليًا لحد ما نربط Vercel KV / Upstash، الأرقام ممكن تتصفر.</div>'}
 <div class="grid"><div class="card"><div class="num">${d.uniqueVisitors||0}</div>👥 عدد الزوار<br><small>كل جهاز بيتحسب مرة واحدة بس، حتى لو دخل تاني</small></div>
 <div class="card"><div class="num">${d.totals.pageview||0}</div>إجمالي الزيارات<br><small>كل دخلة بتتحسب</small></div></div>
@@ -123,6 +123,10 @@ function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase
  <small>المنطقة تقريبية من شبكة الزائر (Vercel)، ومش بتخزن IP.</small></div>
 <div class="grid"><div class="card"><h2>🌍 اللغة</h2><table>${rows(d.langs)}</table></div>
 <div class="card"><h2>🧭 المتصفح</h2><table>${rows(d.browsers)}</table></div></div>
+<div class="card"><h2>📱 أنواع التلفونات (الموديل)</h2>
+ <table><tr><th>الموديل</th><th>زوار</th><th>زيارات</th></tr>
+ ${Object.entries(d.models||{}).sort((a,b)=>b[1]-a[1]).slice(0,20).map(([k,v])=>`<tr><td>${esc(k)}</td><td><b>${(d.modelVisitors||{})[k]||0}</b></td><td>${v}</td></tr>`).join('')||'<tr><td>لسه مفيش موديلات متسجلة — العدّ بيبدأ من نشر التحديث ده</td></tr>'}</table>
+ <small>الموديل بيبان من متصفح الزائر (Android بيبعته غالبًا). الآيفون بيخفي الموديل بالظبط، فبيظهر «iPhone» بس. ممكن يظهر كود الموديل لو الاسم التجاري مش معروف.</small></div>
 <div class="grid"><div class="card"><h2>📐 مقاسات الشاشات</h2><table>${rows(d.screens,10)}</table></div>
 <div class="card"><h2>🚪 صفحة الدخول</h2><table>${rows(d.landing)}</table></div></div>
 <div class="card"><h2>🕰️ أول وآخر زيارة</h2><table>
@@ -135,8 +139,8 @@ function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase
 <div class="card"><h2>🔴 الأجهزة والزوار الراجعين</h2>
  <p><small>كل جهاز له لون ثابت خاص بيه — لو دخل تاني بيظهر بنفس اللون. الدايرة الحمراء 🔴 معناها الجهاز ده دخل أكتر من مرة أو رجع في يوم تاني. (${d.repeatDevices||0} جهاز راجع • ${d.returnedAnotherDayDevices||0} رجعوا في يوم تاني)</small></p>
  <table><tr><th>الجهاز</th><th>عدد الدخول</th><th>أيام الزيارة</th><th>آخر دخول</th><th>منين</th></tr>
- ${(d.deviceList||[]).filter(m=>match(m.code)||match(ar(m.device))||match(m.geo)||(m.kom&&match('الكوم الطويل'))||(m.kfs&&match('كفر الشيخ'))).map(m=>`<tr><td><span class="dot" style="background:${esc(m.color||'#888')}"></span><b>${esc(m.code||'جهاز')}</b> ${ar(m.device)} ${(m.repeat||m.returnedAnotherDay)?'<span class="redbadge">🔴 راجع ×'+(m.visits||0)+'</span>':''}${m.returnedAnotherDay?' <span class="redbadge">رجع يوم تاني</span>':''}${m.visitedToday&&m.visitedYesterday?' <span class="redbadge">النهاردة وامبارح</span>':''}</td><td><b>${m.visits||0}</b> مرة</td><td>${(m.days||[]).length} يوم<br><small>${esc((m.days||[]).slice(-3).join(' • '))}</small></td><td>${m.lastT?new Date(m.lastT).toLocaleString('ar-EG'):esc(m.lastDay||'')}</td><td>${esc(ar(m.source||''))}${m.kom?' 📍 الكوم الطويل':m.kfs?' كفر الشيخ':m.geo&&m.geo!=='unknown'?' • '+esc(m.geo):''}</td></tr>`).join('')||'<tr><td>لسه مفيش أجهزة متسجلة — العدّ بيبدأ من نشر التحديث ده</td></tr>'}</table></div>
-<div class="card"><h2>آخر الأحداث ${q?'(نتائج البحث)':''}</h2><table>${events.map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)} ${e.newVisitor?'<span class="badge">جديد</span>':''}${e.whatsapp?'<span class="badge">واتساب</span>':''}${e.kom?'<span class="badge">📍 الكوم الطويل</span>':e.kfs?'<span class="badge">كفر الشيخ</span>':''}</td><td>${esc(e.project||e.label||e.section||'')}</td><td>${e.deviceColor?`<span class="dot" style="background:${esc(e.deviceColor)}"></span>`:''}${esc(e.deviceCode||'')} ${ar(e.device)} ${(e.returning||e.returnedAnotherDay)?'<span class="redbadge">🔴 راجع ×'+(e.deviceVisits||'')+'</span>':''}${e.returnedAnotherDay?' <span class="redbadge">رجع يوم تاني</span>':''}</td><td>${esc(ar(e.source||e.referrer||''))}</td><td>${esc(e.geo&&e.geo!=='unknown'?e.geo:'')}</td></tr>`).join('')||'<tr><td>مفيش نتائج</td></tr>'}</table></div>`;
+ ${(d.deviceList||[]).filter(m=>match(m.code)||match(m.phoneModel)||match(m.phoneBrand)||match(ar(m.device))||match(m.geo)||(m.kom&&match('الكوم الطويل'))||(m.kfs&&match('كفر الشيخ'))).map(m=>`<tr><td><span class="dot" style="background:${esc(m.color||'#888')}"></span><b>${esc(m.code||'جهاز')}</b> ${ar(m.device)}${m.phoneModel?'<br><small>📱 '+esc(m.phoneModel)+(m.os?' • '+esc(m.os):'')+'</small>':''} ${(m.repeat||m.returnedAnotherDay)?'<span class="redbadge">🔴 راجع ×'+(m.visits||0)+'</span>':''}${m.returnedAnotherDay?' <span class="redbadge">رجع يوم تاني</span>':''}${m.visitedToday&&m.visitedYesterday?' <span class="redbadge">النهاردة وامبارح</span>':''}</td><td><b>${m.visits||0}</b> مرة</td><td>${(m.days||[]).length} يوم<br><small>${esc((m.days||[]).slice(-3).join(' • '))}</small></td><td>${m.lastT?new Date(m.lastT).toLocaleString('ar-EG'):esc(m.lastDay||'')}</td><td>${esc(ar(m.source||''))}${m.kom?' 📍 الكوم الطويل':m.kfs?' كفر الشيخ':m.geo&&m.geo!=='unknown'?' • '+esc(m.geo):''}</td></tr>`).join('')||'<tr><td>لسه مفيش أجهزة متسجلة — العدّ بيبدأ من نشر التحديث ده</td></tr>'}</table></div>
+<div class="card"><h2>آخر الأحداث ${q?'(نتائج البحث)':''}</h2><table>${events.map(e=>`<tr><td>${new Date(e.t).toLocaleString('ar-EG')}</td><td>${ar(e.type)} ${e.newVisitor?'<span class="badge">جديد</span>':''}${e.whatsapp?'<span class="badge">واتساب</span>':''}${e.kom?'<span class="badge">📍 الكوم الطويل</span>':e.kfs?'<span class="badge">كفر الشيخ</span>':''}</td><td>${esc(e.project||e.label||e.section||'')}</td><td>${e.deviceColor?`<span class="dot" style="background:${esc(e.deviceColor)}"></span>`:''}${esc(e.deviceCode||'')} ${ar(e.device)}${e.phoneModel?'<br><small>📱 '+esc(e.phoneModel)+(e.os?' • '+esc(e.os):'')+'</small>':''} ${(e.returning||e.returnedAnotherDay)?'<span class="redbadge">🔴 راجع ×'+(e.deviceVisits||'')+'</span>':''}${e.returnedAnotherDay?' <span class="redbadge">رجع يوم تاني</span>':''}</td><td>${esc(ar(e.source||e.referrer||''))}</td><td>${esc(e.geo&&e.geo!=='unknown'?e.geo:'')}</td></tr>`).join('')||'<tr><td>مفيش نتائج</td></tr>'}</table></div>`;
 }
 function reportText(){const d=D,w=d.week||{};
  return `📊 تقرير بروتفوليو إيهاب — ${new Date().toLocaleString('ar-EG')}
@@ -150,7 +154,7 @@ function reportText(){const d=D,w=d.week||{};
 🕐 وقت الذروة: ${d.peakHour?hourAr(d.peakHour.hour):'—'}
 ⏱️ متوسط البقاء: ${dur(d.avgDurationSec)} • 🚪 الارتداد: ${d.bouncePct}%
 💬 ضغطوا واتساب: ${d.whatsappPct}% • 🎯 التحويل: ${d.conversionPct}%
-🏠 زوار الكوم الطويل: ${d.komVisitors||0} (${d.komVisits||0} زيارة) • 🗺️ زوار كفر الشيخ: ${d.kfsVisitors||0} (${d.kfsVisits||0} زيارة)\n🔳 زوار QR: ${d.qrVisitors} • ⬇️ وصلوا للآخر: ${d.bottomVisitors} (${d.bottomPct}%)\n🤖 بوتات مستبعدة (مش محسوبة): ${d.botVisits||0}`;}
+📱 أكتر تلفون: ${d.topModel?d.topModel.name+' ('+d.topModel.count+' زيارة)':'—'}\n🏠 زوار الكوم الطويل: ${d.komVisitors||0} (${d.komVisits||0} زيارة) • 🗺️ زوار كفر الشيخ: ${d.kfsVisitors||0} (${d.kfsVisits||0} زيارة)\n🔳 زوار QR: ${d.qrVisitors} • ⬇️ وصلوا للآخر: ${d.bottomVisitors} (${d.bottomPct}%)\n🤖 بوتات مستبعدة (مش محسوبة): ${d.botVisits||0}`;}
 async function copyReport(){if(!D)return;try{await navigator.clipboard.writeText(reportText());alert('اتنسخ التقرير ✅')}catch(e){prompt('انسخ التقرير:',reportText())}}
 function downloadCSV(){if(!D)return;const d=D,w=d.week||{days:[]};
  const lines=[['المؤشر','القيمة'],
@@ -160,7 +164,7 @@ function downloadCSV(){if(!D)return;const d=D,w=d.week||{days:[]};
  ['زوار تلفون',d.uniqueMobile],['زوار لاب',d.uniqueDesktop],
  ['نسبة واتساب %',d.whatsappPct],['نسبة التحويل %',d.conversionPct],
  ['متوسط البقاء (ثانية)',d.avgDurationSec],['الارتداد %',d.bouncePct],
- ['زوار الكوم الطويل',d.komVisitors||0],['زيارات الكوم الطويل',d.komVisits||0],['زوار كفر الشيخ',d.kfsVisitors||0],['زيارات كفر الشيخ',d.kfsVisits||0],['متوسط الضغطات لكل زائر',d.avgClicksPerVisitor],['زوار QR',d.qrVisitors],['وصلوا للآخر',d.bottomVisitors],['بوتات مستبعدة',d.botVisits||0],
+ ['أكتر تلفون',d.topModel?d.topModel.name:''],['زيارات أكتر تلفون',d.topModel?d.topModel.count:0],['زوار الكوم الطويل',d.komVisitors||0],['زيارات الكوم الطويل',d.komVisits||0],['زوار كفر الشيخ',d.kfsVisitors||0],['زيارات كفر الشيخ',d.kfsVisits||0],['متوسط الضغطات لكل زائر',d.avgClicksPerVisitor],['زوار QR',d.qrVisitors],['وصلوا للآخر',d.bottomVisitors],['بوتات مستبعدة',d.botVisits||0],
  [],['اليوم','زوار','زيارات','جداد','تلفون','لاب','واتساب'],
  ...w.days.map(x=>[x.day,x.unique,x.visits,x.newVisitors,x.mobile,x.desktop,x.whatsapp])];
  const csv='\ufeff'+lines.map(r=>r.map(c=>`"${String(c==null?'':c).replace(/"/g,'""')}"`).join(',')).join('\n');
