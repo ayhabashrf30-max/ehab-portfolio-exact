@@ -156,7 +156,13 @@ export default async function handler(req,res){
    g.firstDay=[g.firstDay,m.firstDay].filter(Boolean).sort()[0];g.lastT=Math.max(g.lastT||0,m.lastT||0);
    if(id===cid){g.code=m.code;g.color=m.color}
  }
+ // Muse's own verification-browser devices (left open after deploy checks,
+ // 2026-12-30) — hidden from every device-level view at Ehab's request
+ // («اخفي أجهزة التجربة بتاعتك من اللوحة»). Historical aggregate totals are
+ // NOT reset or altered; track.js also ignores these browsers from now on.
+ const HIDDEN_TEST_CODES=new Set(['جهاز 8585','جهاز 2976']);
  const deviceList=[...deviceGroups.values()]
+   .filter(m=>!HIDDEN_TEST_CODES.has(m.code))
    .map(m=>({...m,repeat:(m.visits||0)>1,returnedAnotherDay:(m.days||[]).length>1,
      visitedToday:(m.days||[]).includes(today),visitedYesterday:(m.days||[]).includes(yesterday)}))
    .sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,200);
@@ -190,10 +196,10 @@ export default async function handler(req,res){
    g.lastT=Math.max(g.lastT||0,m.lastT||0);g.ownerName=g.ownerName||anyName(id);
    if(id===cid){g.code=m.code;g.color=m.color}
  }
- const twetLinkDevices=[...twetGroups.values()].sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,60);
+ const twetLinkDevices=[...twetGroups.values()].filter(m=>!HIDDEN_TEST_CODES.has(m.code)).sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,60);
  const DEVICE_COLORS=['#ff5c5c','#ffb84d','#ffe14d','#7bf1a8','#4dd0e1','#5c8aff','#b388ff','#ff7bd5','#a3e635','#f97316','#2dd4bf','#e879f9'];
  const identityOf=id=>{let h=0;const str=String(id||'');for(let i=0;i<str.length;i++)h=((h<<5)-h+str.charCodeAt(i))|0;const n=Math.abs(h);return str?{code:'جهاز '+String(n%9000+1000),color:DEVICE_COLORS[n%DEVICE_COLORS.length]}:{code:'',color:''}};
- const namedEvents=(events||[]).map(e=>{const cid=e.visitor?canonicalOf(e.visitor):e.visitor;
+ const namedEvents=(events||[]).filter(e=>!HIDDEN_TEST_CODES.has(e.deviceCode)).map(e=>{const cid=e.visitor?canonicalOf(e.visitor):e.visitor;
    const ident=cid?identityOf(cid):null;
    return {...e,visitor:cid,ownerName:anyName(e.visitor),
      ...(ident&&cid!==e.visitor?{deviceCode:ident.code,deviceColor:ident.color,merged:true}:{})}});
@@ -204,7 +210,7 @@ export default async function handler(req,res){
  for(const [id,v] of Object.entries(liveRaw)){try{const x={...JSON.parse(v),visitor:canonicalOf(id),ownerName:anyName(id)};
    const prev=liveByCanon.get(x.visitor);if(!prev||(x.t||0)>(prev.t||0))liveByCanon.set(x.visitor,x)}catch{}}
  const liveAll=[...liveByCanon.values()];
- const liveNow=liveAll.filter(x=>nowMs-(x.t||0)<=60000)
+ const liveNow=liveAll.filter(x=>nowMs-(x.t||0)<=60000&&!HIDDEN_TEST_CODES.has(x.code))
    .map(x=>({...x,secondsAgo:Math.max(0,Math.round((nowMs-x.t)/1000))}))
    .sort((a,b)=>(b.t||0)-(a.t||0));
  const stale=liveAll.filter(x=>nowMs-(x.t||0)>60000);

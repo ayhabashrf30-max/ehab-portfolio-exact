@@ -488,6 +488,12 @@ export default async function handler(req,res){
  let ident=(visitor&&visitor!=='unknown')?deviceIdentity(visitor):{code:'',color:''};
  if(ident.code){ev.deviceCode=ident.code;ev.deviceColor=ident.color}
  try{
+  // Muse's own test traffic never counts: verification opens use
+  // ?utm_source=muse-test, and the two verification-browser devices that
+  // polluted the panel on 2026-12-30 (جهاز 8585 / جهاز 2976) are ignored
+  // outright, so reopening the site from them adds nothing.
+  if(String(b.utm||'').toLowerCase()==='muse-test')return res.status(204).end();
+  if(ident.code==='جهاز 8585'||ident.code==='جهاز 2976')return res.status(204).end();
   let bot=botReason(req.headers['user-agent'],b);
   if(!bot){
     // Disguised preview crawler? Scored heuristic (foreign + social-preview
