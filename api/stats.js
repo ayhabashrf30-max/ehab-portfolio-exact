@@ -12,9 +12,26 @@ export default async function handler(req,res){
  // hash ehab:deviceNames keyed by visitor id — survives, never resets stats.
  if(req.method==='POST'){
    let b=req.body;if(typeof b==='string'){try{b=JSON.parse(b)}catch{b={}}}
+   // Manual merge («دمج» in dashboard): alias this device into a chosen
+   // named/canonical device. Accurate complement to fingerprint auto-merge
+   // (e.g. iPhone / hidden model). Future entries from the merged visitor
+   // id count as the target; history/counters are never deleted or reset.
+   if(b&&b.action==='mergeDevice'){
+     const from=clean(b.visitor,64);let target=clean(b.target,64);
+     if(!from||from==='unknown'||!target||target==='unknown')return res.status(400).json({error:'bad merge'});
+     let guard=0;while(guard++<5){const next=await hget('ehab:alias',target);if(!next||next===target)break;target=next}
+     if(from===target)return res.status(400).json({error:'same device'});
+     await hset('ehab:alias',from,target);
+     // Name follows target: if target unnamed and source named, carry name over.
+     const [targetName,fromName]=await Promise.all([hget('ehab:deviceNames',target),hget('ehab:deviceNames',from)]);
+     if(!targetName&&fromName)await hset('ehab:deviceNames',target,fromName);
+     res.setHeader('Cache-Control','no-store');
+     return res.json({ok:true,visitor:from,target});
+   }
    if(!b||b.action!=='nameDevice')return res.status(400).json({error:'bad action'});
-   const visitor=clean(b.visitor,64);
+   let visitor=clean(b.visitor,64);
    if(!visitor||visitor==='unknown')return res.status(400).json({error:'bad visitor'});
+   {let guard=0;while(guard++<5){const next=await hget('ehab:alias',visitor);if(!next||next===visitor)break;visitor=next}}
    const name=String(b.name||'').replace(/[<>"'\\]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
    if(name)await hset('ehab:deviceNames',visitor,name);else await hdel('ehab:deviceNames',visitor);
    // Redundant copy inside deviceMeta: the device list then shows the name
@@ -69,9 +86,32 @@ export default async function handler(req,res){
    visitsChangePct:prevWeekVisits?Math.round((weekVisits-prevWeekVisits)/prevWeekVisits*100):null,
  };
 
- const [deviceMetaRaw,deviceNames,liveRaw]=await Promise.all([hgetallRaw('ehab:deviceMeta'),hgetallRaw('ehab:deviceNames'),hgetallRaw('ehab:live')]);
+ const [deviceMetaRaw,deviceNames,liveRaw,aliasRaw]=await Promise.all([hgetallRaw('ehab:deviceMeta'),hgetallRaw('ehab:deviceNames'),hgetallRaw('ehab:live'),hgetallRaw('ehab:alias')]);
+ const canonicalOf=id=>{let cur=id,guard=0;while(cur&&aliasRaw[cur]&&aliasRaw[cur]!==cur&&guard++<5)cur=aliasRaw[cur];return cur};
  const nameOf=id=>(id&&deviceNames[id])?String(deviceNames[id]):'';
- const deviceList=Object.entries(deviceMetaRaw).map(([id,v])=>{try{const m=JSON.parse(v);return {...m,id,ownerName:nameOf(id)||m.ownerName||''}}catch{return null}}).filter(Boolean)
+ // Group merged aliases (fingerprint auto-merge + manual «دمج») into ONE
+ // person in the list: visits summed, days unioned, name from any alias.
+ // Historical unique-visitor total is untouched (no reset).
+ const deviceGroups=new Map();
+ for(const [id,v] of Object.entries(deviceMetaRaw)){
+   let m;try{m=JSON.parse(v)}catch{continue}
+   const cid=canonicalOf(id);
+   const g=deviceGroups.get(cid);
+   if(!g){deviceGroups.set(cid,{...m,id:cid,ownerName:nameOf(cid)||nameOf(id)||m.ownerName||'',
+     entryApps:[...(m.entryApps||[])],merged:Boolean(m.merged||cid!==id),aliasIds:cid!==id?[id]:[]});continue}
+   const latest=(m.lastT||0)>(g.lastT||0)?m:g;
+   g.visits=(g.visits||0)+(m.visits||0);
+   g.days=[...new Set([...(g.days||[]),...(m.days||[])])].sort();
+   g.entryApps=[...new Set([...(g.entryApps||[]),...(m.entryApps||[])])];
+   g.merged=true;if(cid!==id)g.aliasIds.push(id);
+   g.ownerName=g.ownerName||nameOf(id)||m.ownerName||'';
+   g.phoneModel=latest.phoneModel||g.phoneModel;g.os=latest.os||g.os;g.browser=latest.browser||g.browser;
+   g.source=latest.source||g.source;g.geo=latest.geo||g.geo;g.kom=Boolean(g.kom||m.kom);g.kfs=Boolean(g.kfs||m.kfs);
+   g.twetFrom=Boolean(g.twetFrom||m.twetFrom);g.twetClicks=(g.twetClicks||0)+(m.twetClicks||0);
+   g.firstDay=[g.firstDay,m.firstDay].filter(Boolean).sort()[0];g.lastT=Math.max(g.lastT||0,m.lastT||0);
+   if(id===cid){g.code=m.code;g.color=m.color}
+ }
+ const deviceList=[...deviceGroups.values()]
    .map(m=>({...m,repeat:(m.visits||0)>1,returnedAnotherDay:(m.days||[]).length>1,
      visitedToday:(m.days||[]).includes(today),visitedYesterday:(m.days||[]).includes(yesterday)}))
    .sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,200);
@@ -94,19 +134,69 @@ export default async function handler(req,res){
  const modelVisitors={};
  await Promise.all(Object.keys(models).map(async m=>{modelVisitors[m]=await scard('ehab:visitors:model:'+m)}));
  const metaName={};deviceList.forEach(m=>{if(m.ownerName)metaName[m.id]=m.ownerName});
- const anyName=id=>nameOf(id)||metaName[id]||'';
- const twetLinkDevices=Object.entries(twetLinkDevicesRaw||{}).map(([id,v])=>{try{const m=JSON.parse(v);return {...m,id,ownerName:anyName(id)}}catch{return null}}).filter(Boolean)
-   .sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,60);
- const namedEvents=(events||[]).map(e=>({...e,ownerName:anyName(e.visitor)}));
+ const anyName=id=>nameOf(canonicalOf(id))||nameOf(id)||metaName[canonicalOf(id)]||metaName[id]||'';
+ const twetGroups=new Map();
+ for(const [id,v] of Object.entries(twetLinkDevicesRaw||{})){
+   let m;try{m=JSON.parse(v)}catch{continue}
+   const cid=canonicalOf(id);const g=twetGroups.get(cid);
+   if(!g){twetGroups.set(cid,{...m,id:cid,ownerName:anyName(cid),entryApps:[...(m.entryApps||[])],merged:Boolean(m.merged||cid!==id)});continue}
+   g.visits=(g.visits||0)+(m.visits||0);g.merged=true;
+   g.entryApps=[...new Set([...(g.entryApps||[]),...(m.entryApps||[])])];
+   g.lastT=Math.max(g.lastT||0,m.lastT||0);g.ownerName=g.ownerName||anyName(id);
+   if(id===cid){g.code=m.code;g.color=m.color}
+ }
+ const twetLinkDevices=[...twetGroups.values()].sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,60);
+ const DEVICE_COLORS=['#ff5c5c','#ffb84d','#ffe14d','#7bf1a8','#4dd0e1','#5c8aff','#b388ff','#ff7bd5','#a3e635','#f97316','#2dd4bf','#e879f9'];
+ const identityOf=id=>{let h=0;const str=String(id||'');for(let i=0;i<str.length;i++)h=((h<<5)-h+str.charCodeAt(i))|0;const n=Math.abs(h);return str?{code:'جهاز '+String(n%9000+1000),color:DEVICE_COLORS[n%DEVICE_COLORS.length]}:{code:'',color:''}};
+ const namedEvents=(events||[]).map(e=>{const cid=e.visitor?canonicalOf(e.visitor):e.visitor;
+   const ident=cid?identityOf(cid):null;
+   return {...e,visitor:cid,ownerName:anyName(e.visitor),
+     ...(ident&&cid!==e.visitor?{deviceCode:ident.code,deviceColor:ident.color,merged:true}:{})}});
  // Live now: heartbeat/pageview within last 60s. Prune stale entries so the
  // hash does not grow forever. Bots never reach ehab:live (filtered in track).
  const nowMs=Date.now();
- const liveAll=Object.entries(liveRaw).map(([id,v])=>{try{return {...JSON.parse(v),visitor:id,ownerName:anyName(id)}}catch{return null}}).filter(Boolean);
+ const liveByCanon=new Map();
+ for(const [id,v] of Object.entries(liveRaw)){try{const x={...JSON.parse(v),visitor:canonicalOf(id),ownerName:anyName(id)};
+   const prev=liveByCanon.get(x.visitor);if(!prev||(x.t||0)>(prev.t||0))liveByCanon.set(x.visitor,x)}catch{}}
+ const liveAll=[...liveByCanon.values()];
  const liveNow=liveAll.filter(x=>nowMs-(x.t||0)<=60000)
    .map(x=>({...x,secondsAgo:Math.max(0,Math.round((nowMs-x.t)/1000))}))
    .sort((a,b)=>(b.t||0)-(a.t||0));
  const stale=liveAll.filter(x=>nowMs-(x.t||0)>60000);
  if(stale.length)await Promise.all(stale.map(x=>hdel('ehab:live',x.visitor)));
+
+ // Probable duplicates («أجهزة شكلها نفس الشخص»): weaker look-alikes that
+ // were NOT auto-merged, shown with matching clues so Ehab confirms with
+ // evidence instead of guessing. Same model + screen required.
+ const probableDuplicates=[];
+ const clueOf=(a,b)=>{
+   const sa=a.fpSig||{},sb=b.fpSig||{};const clues=[];let score=0;
+   const modelA=sa.model||a.phoneModel,modelB=sb.model||b.phoneModel;
+   if(!modelA||modelA!==modelB||/مش ظاهر|^iPhone|^iPad/.test(String(modelA)))return null;
+   clues.push('نفس الموديل: '+(a.phoneModel||modelA));score+=2;
+   const scrA=sa.screen||a.screen,scrB=sb.screen||b.screen;
+   const normScr=x=>{const m=String(x||'').match(/(\d+)x(\d+)/);return m?[Math.min(+m[1],+m[2]),Math.max(+m[1],+m[2])].join('x'):''};
+   if(!scrA||normScr(scrA)!==normScr(scrB))return null;
+   clues.push('نفس الشاشة: '+normScr(scrA));score+=2;
+   const cmp=(x,y,label,w)=>{if(x!==''&&x!=null&&y!==''&&y!=null&&String(x)===String(y)){clues.push(label+': '+x);score+=w}};
+   cmp(sa.lang||String(a.lang||'').split('-')[0],sb.lang||String(b.lang||'').split('-')[0],'نفس اللغة',1);
+   cmp(sa.tz,sb.tz,'نفس المنطقة الزمنية',1);
+   cmp(sa.os||a.os,sb.os||b.os,'نفس النظام',1);
+   cmp(sa.dpr,sb.dpr,'نفس كثافة الشاشة',1);
+   cmp(sa.cores,sb.cores,'نفس عدد الأنوية',2);
+   cmp(sa.memory,sb.memory,'نفس الرام',2);
+   cmp(sa.colorDepth,sb.colorDepth,'نفس عمق الألوان',1);
+   cmp(sa.touch,sb.touch,'نفس نقاط اللمس',1);
+   return score>=6?{clues,score}:null;
+ };
+ for(let i=0;i<deviceList.length;i++)for(let j=i+1;j<deviceList.length;j++){
+   const a=deviceList[i],b=deviceList[j];const c=clueOf(a,b);if(!c)continue;
+   const slim=m=>({id:m.id,ownerName:m.ownerName||'',code:m.code||'',color:m.color||'',device:m.device,phoneModel:m.phoneModel||'',os:m.os||'',visits:m.visits||0,lastT:m.lastT||0,entryApps:m.entryApps||[]});
+   // Target = named one if any (name follows target), else the earlier-seen.
+   const target=a.ownerName?a:(b.ownerName?b:a);const from=target===a?b:a;
+   probableDuplicates.push({a:slim(a),b:slim(b),from:slim(from),target:slim(target),clues:c.clues,score:c.score});
+ }
+ probableDuplicates.sort((x,y)=>y.score-x.score);
  const peak=topOf(hours);
  res.setHeader('Cache-Control','no-store');
  res.json({
@@ -133,7 +223,7 @@ export default async function handler(req,res){
    komPct:uniqueVisitors?Math.round(komVisitors/uniqueVisitors*100):0,komRadiusKm:15,
    kfsVisitors,kfsVisits:places.kfsVisits||0,kfsVisitorsToday,kfsVisitsToday:placesToday.kfsVisits||0,
    kfsPct:uniqueVisitors?Math.round(kfsVisitors/uniqueVisitors*100):0,
-   deviceList,repeatDevices,returnedAnotherDayDevices,
+   deviceList,repeatDevices,returnedAnotherDayDevices,probableDuplicates:probableDuplicates.slice(0,20),
    twetVisitors,twetVisits:sources.twet||0,twetClicks:totals.twetClicks||0,twetClickVisitors,twetDevices,
    twetLinkVisitors,twetLinkVisits:totals.twetLinkVisits||0,twetLinkVisitorsToday,
    twetLinkVisitsToday:twetLinkDay[today]||0,twetLinkSources,twetLinkDevices,

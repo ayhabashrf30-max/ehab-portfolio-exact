@@ -204,6 +204,91 @@ async function alert(text){
   }catch(e){/* alert failure must never break tracking */}
 }
 
+
+// ---- Same-phone merging (fingerprint) ----
+// Ehab enters from Chrome, Instagram, Facebook, WhatsApp on ONE phone, but
+// each app/browser has its own visitor id, so he looked like 3 people.
+// Model alone would merge DIFFERENT people who own the same model, so we
+// require a stronger fingerprint: known model + exact screen + several of
+// (pixel ratio, colour depth, language, timezone, touch points, CPU cores,
+// device memory, OS major) with NO conflicts among comparable signals.
+// Unknown/generic model (incl. iPhone, whose exact model Safari hides)
+// never auto-merges — those can be merged manually from the dashboard.
+// Merging only aliases future entries to the canonical device; history and
+// counters are never deleted or reset.
+function fpSignals(b,modelInfo,os,device){
+  const fp=(b&&typeof b.fp==='object'&&b.fp)?b.fp:{};
+  const num=(v,max)=>{const n=Number(v);return Number.isFinite(n)&&n>0&&n<=max?Math.round(n*100)/100:''};
+  const dims=String(b.screen||'').match(/(\d{2,5})x(\d{2,5})/);
+  const screen=dims?[Math.min(+dims[1],+dims[2]),Math.max(+dims[1],+dims[2])].join('x'):'';
+  const raw=String(modelInfo.raw||'').trim().toLowerCase();
+  const model=(device==='mobile'&&raw&&raw!=='iphone'&&raw!=='ipad')?raw:'';
+  const osMajor=String(os||'').replace(/(\d+)\.\d+$/,'$1');
+  const sig={model,screen,
+    dpr:num(fp.dpr,10),colorDepth:num(fp.colorDepth,64),
+    lang:String(b.lang||'').toLowerCase().split('-')[0].slice(0,8),
+    tz:clean(fp.tz,60)==='unknown'?'':clean(fp.tz,60),
+    touch:num(fp.touch,20),cores:num(fp.cores,64),memory:num(fp.memory,64),
+    os:osMajor};
+  const extra=['dpr','colorDepth','lang','tz','touch','cores','memory','os'].filter(k=>sig[k]!==''&&sig[k]!=null).length;
+  sig.eligible=Boolean(model&&screen&&extra>=4);
+  return sig;
+}
+const FP_FIELDS=['dpr','colorDepth','lang','tz','touch','cores','memory','os'];
+function fpMatches(a,b){
+  if(!a||!b||a.model!==b.model||a.screen!==b.screen)return false;
+  let matches=0;
+  for(const k of FP_FIELDS){
+    const x=a[k],y=b[k];
+    if(x===''||x==null||y===''||y==null)continue; // not comparable
+    if(String(x)!==String(y))return false;        // any conflict = different phone/person
+    matches++;
+  }
+  // AUTO-merge only on a VERY strong fingerprint: >=6 matching signals
+  // including CPU cores or device memory. Weaker look-alikes are only
+  // suggested in the dashboard («أجهزة شكلها نفس الشخص») for Ehab to confirm.
+  const hw=['cores','memory'].some(k=>a[k]!==''&&a[k]!=null&&String(a[k])===String(b[k]));
+  return matches>=6&&hw;
+}
+async function resolveCanonical(visitor,sig,appLabel,source){
+  if(!visitor||visitor==='unknown')return {id:visitor,merged:false,apps:[],aliasCount:0};
+  // Manual merge (dashboard) or earlier auto-merge: follow alias chain.
+  let cur=visitor,guard=0;
+  while(guard++<5){const next=await hget('ehab:alias',cur);if(!next||next===cur)break;cur=next}
+  if(cur!==visitor)return {id:cur,merged:true,apps:[appLabel],aliasCount:1,viaAlias:true};
+  if(!sig||!sig.eligible)return {id:visitor,merged:false,apps:[appLabel],aliasCount:0};
+  const bucket=sig.model+'|'+sig.screen;
+  let profiles=[];try{profiles=JSON.parse(await hget('ehab:fpProfiles',bucket)||'[]')}catch{profiles=[]}
+  if(!Array.isArray(profiles))profiles=[];
+  let p=profiles.find(x=>fpMatches(x.sig,sig));
+  if(!p){
+    p={canonical:visitor,sig,aliases:[],apps:[appLabel],sources:[source],created:Date.now()};
+    profiles.push(p);
+    await hset('ehab:fpProfiles',bucket,JSON.stringify(profiles));
+    return {id:visitor,merged:false,apps:p.apps,aliasCount:0};
+  }
+  // Prefer the named device as canonical so Ehab's saved name wins.
+  let canonical=p.canonical;
+  if(canonical!==visitor){
+    const [canonName,myName]=await Promise.all([hget('ehab:deviceNames',canonical),hget('ehab:deviceNames',visitor)]);
+    if(myName&&!canonName){
+      await hset('ehab:alias',canonical,visitor);
+      if(!p.aliases.includes(canonical))p.aliases.push(canonical);
+      p.canonical=visitor;canonical=visitor;
+    }else{
+      await hset('ehab:alias',visitor,canonical);
+      if(!p.aliases.includes(visitor))p.aliases.push(visitor);
+    }
+  }
+  if(appLabel&&!p.apps.includes(appLabel))p.apps.push(appLabel);
+  if(source&&!p.sources.includes(source))p.sources.push(source);
+  for(const k of FP_FIELDS)if((p.sig[k]===''||p.sig[k]==null)&&sig[k]!==''&&sig[k]!=null)p.sig[k]=sig[k];
+  await hset('ehab:fpProfiles',bucket,JSON.stringify(profiles));
+  let finalId=canonical,guard2=0;
+  while(guard2++<5){const next=await hget('ehab:alias',finalId);if(!next||next===finalId)break;finalId=next}
+  return {id:finalId,merged:p.aliases.length>0||finalId!==visitor,apps:p.apps,aliasCount:p.aliases.length};
+}
+
 // CORS: Ehab's standalone short links site (separate domain) posts its
 // twet-visit events here cross-origin. Only these exact origins may read
 // responses; tracking itself stays public-by-design (no auth to weaken),
@@ -242,7 +327,7 @@ export default async function handler(req,res){
  const uaDevice=deviceFromUA(req.headers['user-agent']);
  // Mobile wins: if either server UA or client (touch/small screen) says phone, it's a phone
  const device=(uaDevice==='mobile'||b.device==='mobile')?'mobile':'desktop';
- const visitor=clean(b.visitor,64);
+ let visitor=clean(b.visitor,64);
  const session=clean(b.session,40);
  const source=sourceOf(b.referrer,b.utm);
  const geoInfo=geoOf(req.headers); const geo=geoInfo.label; const browser=browserOf(req.headers['user-agent']);
@@ -252,7 +337,7 @@ export default async function handler(req,res){
  const phoneModel=device==='mobile'?(modelInfo.model||'تلفون (الموديل مش ظاهر)'):(modelInfo.model||'');
  const os=osOf(req.headers['user-agent'],b.platform);
  const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,phoneModel,phoneBrand:modelInfo.brand||undefined,os:os||undefined,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,visitor:(visitor&&visitor!=='unknown')?visitor:undefined,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
- const ident=(visitor&&visitor!=='unknown')?deviceIdentity(visitor):{code:'',color:''};
+ let ident=(visitor&&visitor!=='unknown')?deviceIdentity(visitor):{code:'',color:''};
  if(ident.code){ev.deviceCode=ident.code;ev.deviceColor=ident.color}
  try{
   const bot=botReason(req.headers['user-agent'],b);
@@ -265,6 +350,15 @@ export default async function handler(req,res){
     }
     return res.status(204).end();
   }
+  // Same phone, different app/browser => one canonical person from now on.
+  const sig=fpSignals(b,modelInfo,os,device);
+  const resolved=await resolveCanonical(visitor,sig,browser,source);
+  if(resolved.id&&resolved.id!==visitor){
+    ev.mergedFrom=visitor;visitor=resolved.id;ev.visitor=visitor;
+    ident=deviceIdentity(visitor);ev.deviceCode=ident.code;ev.deviceColor=ident.color;
+  }
+  if(resolved.merged)ev.merged=true;
+  if(resolved.apps&&resolved.apps.length)ev.entryApps=resolved.apps;
   // Live presence («موجودين دلوقتي»): last-seen per visitor, refreshed by
   // pageview/click/section/heartbeat. NEVER touches any counter, so
   // heartbeats cannot inflate visits/visitors/clicks. Dashboard shows
@@ -306,6 +400,9 @@ export default async function handler(req,res){
       m={code:ident.code,color:ident.color,device,phoneModel:phoneModel||m.phoneModel||'',
         phoneBrand:modelInfo.brand||m.phoneBrand||'',os:os||m.os||'',browser,
         source:effSource,geo,kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs),
+        fpSig:sig.eligible||sig.model?sig:(m.fpSig||undefined),screen:ev.screen,lang:ev.lang,
+        entryApps:[...new Set([...(Array.isArray(m.entryApps)?m.entryApps:[]),browser,...(resolved.apps||[])])],
+        merged:Boolean(resolved.merged||m.merged),
         visits:(m.visits||0)+1,firstT:m.firstT||Date.now(),lastT:Date.now()};
       await hset('ehab:twetlinkDevices',visitor,JSON.stringify(m));
       ev.deviceVisits=m.visits;ev.returning=m.visits>1;
@@ -370,6 +467,9 @@ export default async function handler(req,res){
         ownerName:meta.ownerName||undefined, // never wipe a saved owner name on re-entry
         twetFrom:Boolean(meta.twetFrom||source==='twet'),twetClicks:meta.twetClicks||0,
         lastTwetT:source==='twet'?Date.now():(meta.lastTwetT||undefined),
+        fpSig:sig.eligible||sig.model?sig:(meta.fpSig||undefined),screen:ev.screen,lang:ev.lang,
+        entryApps:[...new Set([...(Array.isArray(meta.entryApps)?meta.entryApps:[]),browser,...(resolved.apps||[])])],
+        merged:Boolean(resolved.merged||meta.merged),
         kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs)};
       await hset('ehab:deviceMeta',visitor,JSON.stringify(meta));
       ev.deviceVisits=deviceVisits;ev.deviceDays=days.length;
