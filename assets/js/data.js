@@ -22,11 +22,16 @@ window.SITE = {
     last: 'Ashraf',
     email: 'ayhabashrf30@gmail.com',
     whatsapp: '201091505674',            // digits only, with country code
+    phones: ['01091505674', '01024422021'],
+    allLinks: 'https://twet.link/e7abashraf',
+    instapay: 'ehab__ashraf',
+    vodafoneCash: ['01024422021', '01091505674'],
     socials: [
-      { label: 'GitHub',    href: 'https://github.com/ayhabashrf30-max' },
-      { label: 'LinkedIn',  href: 'https://linkedin.com/in/ehabashraf1' },
+      { label: 'Facebook',  href: 'https://facebook.com/ayhabashrfkshkt' },
       { label: 'Instagram', href: 'https://instagram.com/ehab_ashraf.3' },
-      { label: 'TikTok',    href: 'https://tiktok.com/@e7abashraf' }
+      { label: 'TikTok',    href: 'https://tiktok.com/@e7abashraf' },
+      { label: 'GitHub',    href: 'https://github.com/ayhabashrf30-max' },
+      { label: 'LinkedIn',  href: 'https://linkedin.com/in/ehabashraf1' }
     ]
   },
 
@@ -46,6 +51,17 @@ window.SITE = {
       ctaWork: 'See my work',
       ctaEmail: 'Email me',
       scroll: 'Scroll',
+
+      reachKicker: 'Reach me fast',
+      reachTitle: 'All my links, up top.',
+      allLinks: 'All my links',
+      callMe: 'Call',
+      payKicker: 'Payments',
+      payTitle: 'Pay me easily',
+      instapayLabel: 'InstaPay',
+      vodafoneLabel: 'Vodafone Cash',
+      copy: 'Copy',
+      copied: 'Copied ✓',
 
       aboutKicker: 'About me',
       aboutTitle: 'Real work, real people.',
@@ -104,6 +120,17 @@ window.SITE = {
       ctaWork: 'شوف شغلي',
       ctaEmail: 'ابعت إيميل',
       scroll: 'انزل',
+
+      reachKicker: 'تواصل سريع',
+      reachTitle: 'كل روابطي فوق على طول.',
+      allLinks: 'كل روابطي',
+      callMe: 'اتصال',
+      payKicker: 'الدفع',
+      payTitle: 'ادفع بسهولة',
+      instapayLabel: 'انستا باي',
+      vodafoneLabel: 'فودافون كاش',
+      copy: 'نسخ',
+      copied: 'اتنسخ ✓',
 
       aboutKicker: 'عني',
       aboutTitle: 'شغل حقيقي لناس حقيقية.',

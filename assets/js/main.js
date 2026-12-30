@@ -32,6 +32,28 @@
       '<path d="M5 12h13M12.5 5.5 19 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
   function external(href) { return /^https?:/i.test(href || '') ? ' target="_blank" rel="noopener"' : ''; }
+
+  /* brand icons (inline SVG, currentColor) */
+  var ICONS = {
+    whatsapp: '<path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1 2.479.04 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>',
+    facebook: '<path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>',
+    instagram: '<rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.7" r="1.35"/>',
+    tiktok: '<path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>',
+    github: '<path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>',
+    linkedin: '<path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.124 2.062 2.062 0 0 1 0 4.124zM7.119 20.452H3.555V9h3.564v11.452z"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+    mail: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m3.5 6.5 8.5 6 8.5-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+    wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>'
+  };
+  function icon(name) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor">' + (ICONS[name] || ICONS.link) + '</svg>';
+  }
+  function socialIcon(label) {
+    var k = String(label || '').toLowerCase();
+    return ICONS[k] ? k : 'link';
+  }
   /* Arabic (or any right-to-left) name inside the English layout stays shaped and isolated. */
   function bdi(text) { return '<bdi>' + esc(text) + '</bdi>'; }
 
@@ -90,10 +112,93 @@
             '<p class="hero__role">' + esc(t('heroRole')) + '</p>' +
             '<div class="hero__cta"><a class="btn btn--on-photo" href="#work">' + esc(t('ctaWork')) + arrow() + '</a></div>' +
           '</div>' +
+          heroSocialHTML() +
         '</div>' +
       '</section>';
   }
 
+
+  function waHref() {
+    var wa = String(window.SITE.person.whatsapp || '').replace(/[^0-9]/g, '');
+    return 'https://wa.me/' + wa;
+  }
+  function telHref(num) {
+    var d = String(num || '').replace(/[^0-9]/g, '');
+    if (d.charAt(0) === '0') d = '20' + d.slice(1);
+    return 'tel:+' + d;
+  }
+  /* quick icon row inside the hero — visible on the first screen */
+  function heroSocialHTML() {
+    var p = window.SITE.person;
+    var items = [
+      { icon: 'whatsapp', label: 'WhatsApp', href: waHref() }
+    ].concat((p.socials || []).slice(0, 3).map(function (s) {
+      return { icon: socialIcon(s.label), label: s.label, href: s.href };
+    })).concat([
+      { icon: 'link', label: t('allLinks') + ' — twet.link', href: p.allLinks }
+    ]);
+    return '<nav class="hero__socials" aria-label="' + esc(t('reachKicker')) + '">' +
+      items.map(function (it) {
+        return '<a class="hero__soc hero__soc--' + it.icon + '" href="' + esc(it.href) + '"' + external(it.href) +
+          ' aria-label="' + esc(it.label) + '">' + icon(it.icon) + '</a>';
+      }).join('') + '</nav>';
+  }
+
+  function chip(iconName, label, sub, href, cls) {
+    return '<a class="chip chip--' + iconName + (cls ? ' ' + cls : '') + '" href="' + esc(href) + '"' + external(href) +
+      ' aria-label="' + esc(label + (sub ? ' ' + sub : '')) + '">' +
+      '<span class="chip__ico" aria-hidden="true">' + icon(iconName) + '</span>' +
+      '<span class="chip__txt"><span class="chip__label">' + esc(label) + '</span>' +
+      (sub ? '<span class="chip__sub" dir="ltr">' + esc(sub) + '</span>' : '') + '</span></a>';
+  }
+
+  function reachHTML() {
+    var p = window.SITE.person;
+    var ar = lang === 'ar';
+    var socialChips = chip('whatsapp', ar ? 'واتساب' : 'WhatsApp', '01091505674', waHref()) +
+      (p.socials || []).map(function (s) {
+        var sub = s.label === 'Instagram' ? '@ehab_ashraf.3' :
+          s.label === 'TikTok' ? '@e7abashraf' :
+          s.label === 'Facebook' ? '@ayhabashrfkshkt' :
+          s.label === 'GitHub' ? 'ayhabashrf30-max' : 'ehabashraf1';
+        return chip(socialIcon(s.label), s.label, sub, s.href);
+      }).join('') +
+      chip('link', t('allLinks'), 'twet.link/e7abashraf', p.allLinks, 'chip--wide');
+    var phoneChips = (p.phones || []).map(function (num) {
+      return chip('phone', t('callMe'), num, telHref(num));
+    }).join('') + chip('mail', ar ? 'الإيميل' : 'Email', p.email, 'mailto:' + p.email, 'chip--wide');
+
+    function payRow(label, value, href) {
+      return '<div class="pay__row">' +
+        '<span class="pay__ico" aria-hidden="true">' + icon('wallet') + '</span>' +
+        '<span class="pay__txt"><span class="pay__label">' + esc(label) + '</span>' +
+        (href
+          ? '<a class="pay__value" href="' + esc(href) + '" dir="ltr" aria-label="' + esc(label + ' ' + value) + '">' + esc(value) + '</a>'
+          : '<span class="pay__value" dir="ltr">' + esc(value) + '</span>') +
+        '</span>' +
+        '<button class="pay__copy" type="button" data-copy="' + esc(value) + '" aria-label="' +
+          esc(t('copy') + ' ' + label + ' ' + value) + '">' + icon('copy') +
+          '<span>' + esc(t('copy')) + '</span></button></div>';
+    }
+    var payRows = payRow(t('instapayLabel') + ' · InstaPay', p.instapay, null) +
+      (p.vodafoneCash || []).map(function (num) {
+        return payRow(t('vodafoneLabel') + ' · Vodafone Cash', num, telHref(num));
+      }).join('');
+
+    return '' +
+      '<section class="reach" id="reach">' +
+        '<div class="reach__inner">' +
+          '<p class="kicker">' + esc(t('reachKicker')) + '</p>' +
+          '<h2 class="reach__title">' + esc(t('reachTitle')) + '</h2>' +
+          '<div class="chips">' + socialChips + phoneChips + '</div>' +
+          '<div class="pay">' +
+            '<div class="pay__head"><p class="kicker">' + esc(t('payKicker')) + '</p>' +
+            '<h3 class="pay__title">' + esc(t('payTitle')) + '</h3></div>' +
+            payRows +
+          '</div>' +
+        '</div>' +
+      '</section>';
+  }
 
   function aboutHTML() {
     var stats = t('stats').map(function (s) {
@@ -251,7 +356,7 @@
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.title = t('htmlTitle');
-    root.innerHTML = navHTML() + '<main id="top">' + heroHTML() + aboutHTML() + dividerHTML() +
+    root.innerHTML = navHTML() + '<main id="top">' + heroHTML() + reachHTML() + aboutHTML() + dividerHTML() +
       workHTML() + servicesHTML() + studioHTML() + contactHTML() + '</main>' + footerHTML();
   }
 
@@ -270,6 +375,39 @@
       bind();
       revealNow();
     }
+    /* copy buttons (InstaPay / Vodafone Cash) */
+    [].slice.call(document.querySelectorAll('[data-copy]')).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var value = btn.getAttribute('data-copy') || '';
+        var labelEl = btn.querySelector('span');
+        var original = labelEl ? labelEl.textContent : '';
+        function done() {
+          if (labelEl) labelEl.textContent = t('copied');
+          btn.classList.add('is-copied');
+          setTimeout(function () {
+            if (labelEl) labelEl.textContent = original;
+            btn.classList.remove('is-copied');
+          }, 1600);
+        }
+        function fallback() {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = value;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select(); ta.setSelectionRange(0, value.length);
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            done();
+          } catch (e) { /* leave label unchanged */ }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(value).then(done).catch(fallback);
+        } else fallback();
+      });
+    });
+
     ['langToggle', 'langToggle2'].forEach(function (id) {
       var b = document.getElementById(id);
       if (b) b.addEventListener('click', function () { setLang(lang === 'ar' ? 'en' : 'ar'); });

@@ -32,7 +32,8 @@
    var project='';for(var i=0;i<PROJECTS.length;i++){if(href.indexOf(PROJECTS[i][0])>-1){project=PROJECTS[i][1];break}}
    var whatsapp=/wa\.me|whatsapp/i.test(href)||/whatsapp|واتساب/i.test(label);
    var contact=whatsapp||/^(tel:|mailto:)/i.test(href);
-   send('click',{label:label,project:project,whatsapp:whatsapp,contact:contact});
+   var twet=/twet\.link/i.test(href);
+   send('click',{label:label,href:href.slice(0,160),project:project,whatsapp:whatsapp,contact:contact,twet:twet});
  },true);
 
  // Sections viewed (top section)
