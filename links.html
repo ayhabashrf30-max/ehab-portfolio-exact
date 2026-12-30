@@ -77,13 +77,14 @@
   var botSuspect=!!navigator.webdriver||/bot|crawler|spider|headless|phantom|puppeteer|playwright|selenium|lighthouse|facebookexternalhit|preview/i.test(ua);
   var uaModel='';var mm=ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build\/|\))/i);if(mm)uaModel=mm[1].trim();
   if(!uaModel&&/iPhone/i.test(ua))uaModel='iPhone';if(!uaModel&&/iPad/i.test(ua))uaModel='iPad';
+  function gpuName(){try{var c=document.createElement('canvas');var gl=c.getContext('webgl')||c.getContext('experimental-webgl');if(!gl)return '';var ext=gl.getExtension('WEBGL_debug_renderer_info');var r=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);return String(r||'').slice(0,120)}catch(e){return ''}}
   var body={type:'twet-visit',visitor:vid||'',session:'',
     referrer:document.referrer?new URL(document.referrer).hostname:'direct',
     device:(uaMobile||hintMobile||(touch&&smallScreen))?'mobile':'desktop',
     lang:navigator.language,screen:screen.width+'x'+screen.height,
     utm:new URLSearchParams(location.search).get('utm_source')||'',
     model:uaModel,platform:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'',
-    label:'/e7abashraf',bot:botSuspect,fp:{dpr:window.devicePixelRatio||'',colorDepth:screen.colorDepth||'',tz:(function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})(),touch:navigator.maxTouchPoints||0,cores:navigator.hardwareConcurrency||'',memory:navigator.deviceMemory||''}};
+    label:'/e7abashraf',bot:botSuspect,fp:{dpr:window.devicePixelRatio||'',colorDepth:screen.colorDepth||'',tz:(function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})(),touch:navigator.maxTouchPoints||0,cores:navigator.hardwareConcurrency||'',memory:navigator.deviceMemory||'',gpu:gpuName(),brands:((navigator.userAgentData&&navigator.userAgentData.brands)||[]).map(function(x){return x.brand}).join(',')}};
   var sent=false;
   function send(){if(sent)return;sent=true;var s=JSON.stringify(body);
     if(navigator.sendBeacon)navigator.sendBeacon('/api/track',new Blob([s],{type:'application/json'}));
