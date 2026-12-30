@@ -67,7 +67,7 @@
       '<header class="nav" id="nav">' +
         '<div class="nav__inner">' +
           '<a class="brand" href="#top" aria-label="' + esc(p.first + ' ' + p.last) + '">' +
-            '<span class="brand__mark" aria-hidden="true">' + esc((p.first[0] || '') + (p.last[0] || '')) + '</span>' +
+            '<img class="brand__mark brand__logo" src="assets/img/logo.jpg" alt="" aria-hidden="true" width="38" height="38">' +
             '<span class="brand__name">' + esc(p.first + ' ' + p.last) + '</span>' +
           '</a>' +
           '<nav class="nav__links" aria-label="Sections"><ul>' + links + '</ul></nav>' +
