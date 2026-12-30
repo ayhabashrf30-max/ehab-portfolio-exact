@@ -31,7 +31,7 @@ button.saveName{padding:9px 12px;font-size:14px;white-space:nowrap;margin:0}
 .mapPt.kom circle{fill:#ffd166;fill-opacity:.85}.mapPt.kfs circle{fill:#7bf1a8;fill-opacity:.7}
 .mapPt text{fill:#f3ead9;font-size:11px;font-weight:700;text-anchor:middle;pointer-events:none}
 .mapInfo{background:#120826;border:1px solid #ffffff33;border-radius:14px;padding:10px 12px;margin-top:8px;min-height:22px}
-</style></head><body><h1>📊 إحصائيات إيهاب الخاصة</h1><p><small>من متصفح التلفون: ⋮ ثم «إضافة إلى الشاشة الرئيسية» عشان تبقى أيقونة بره الموقع. مفيش زر تصفير — الأرقام بتفضل محفوظة.</small></p>
+</style></head><body><h1>📊 إحصائيات إيهاب الخاصة</h1><p><small>من متصفح التلفون: ⋮ ثم «إضافة إلى الشاشة الرئيسية» عشان تبقى أيقونة بره الموقع. أرقام البروتفوليو مفيهاش تصفير وبتفضل محفوظة — التصفير الوحيد هو زرار قسم تويت لينك اللي طلبته.</small></p>
 <div id="alert" class="card"></div>
 <div id="login" class="card"><input id="pw" type="password" placeholder="كلمة السر"><button onclick="load()">دخول</button><p id="err"></p></div>
 <div id="tools" style="display:none">
@@ -221,6 +221,7 @@ function twetHtml(d,match){const list=(d.twetDevices||[]).filter(m=>match(m.owne
  const srcRows=Object.entries(d.twetLinkSources||{}).sort((a,b)=>b[1]-a[1])
   .map(([k,v])=>`<tr><td>${esc(ar(k))}</td><td><b>${v}</b>${delta('twetLinkSources.'+k)}</td></tr>`).join('');
  return `<div class="card"><h2>🔗 تويت لينك</h2>
+ <button onclick="resetTwet(this)" style="background:#e11d48;color:#fff">🗑️ تصفير تويت لينك</button>
  <div class="card"><h2>👀 لينك التتبع بتاعك</h2>
  <p><small>اللينك اللي تحطه في البايو: <b dir="ltr">e7abashraf.vercel.app</b> — اللي يدخل منه بيتحول على تويت لينك بتاعك على طول، وبيتسجل هنا. العدّ ده لوحده ومش بيزود زوار البروتفوليو.</small></p>
  <div class="grid">
@@ -250,6 +251,23 @@ async function saveName(btn){const input=btn.parentElement.querySelector('.devNa
   delete input.dataset.dirty;btn.textContent='اتحفظ ✓';
   await load();
  }catch(e){btn.disabled=false;btn.textContent='حفظ الاسم';alert('الاسم ما اتحفظش، جرب تاني')}}
+
+// «تصفير تويت لينك»: clears ONLY the twet section (Ehab asked to start it
+// clean). Portfolio stats and device names are never touched.
+async function resetTwet(btn){
+ if(!confirm('متأكد؟ هيتصفر قسم تويت لينك بس'))return;
+ btn.disabled=true;btn.textContent='بيتصفر...';
+ try{const r=await fetch('/api/stats',{method:'POST',headers:{'Content-Type':'application/json','x-stats-password':$('pw').value},
+   body:JSON.stringify({action:'resetTwet'})});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error('reset');
+  // Drop twet keys from the «من آخر مرة شفت» baseline so deltas restart at 0
+  // instead of showing negative numbers after the reset.
+  const dropTwet=m=>{if(!m)return;Object.keys(m).forEach(k=>{if(/^twet/.test(k))delete m[k]})};
+  dropTwet(sessionBaseline);
+  try{const st=JSON.parse(localStorage.getItem('ehab_stats_baseline_v1')||'null');
+   if(st&&st.metrics){dropTwet(st.metrics);localStorage.setItem('ehab_stats_baseline_v1',JSON.stringify(st))}}catch(e){}
+  btn.textContent='اتصفر ✓';await load();
+ }catch(e){btn.disabled=false;btn.textContent='🗑️ تصفير تويت لينك';alert('التصفير ما تمش، جرب تاني')}}
 
 // Manual merge: this device is the same person as a named device (e.g. he
 // entered from Instagram and from Chrome). Future entries count as target.
