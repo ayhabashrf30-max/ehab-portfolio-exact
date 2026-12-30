@@ -36,8 +36,15 @@
  },true);
 
  // Sections viewed (top section)
- var seen={};var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting&&en.target.id&&!seen[en.target.id]){seen[en.target.id]=1;send('section',{section:en.target.id})}})},{threshold:.35});
+ var seen={},currentSection='';var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting&&en.target.id){currentSection=en.target.id;if(!seen[en.target.id]){seen[en.target.id]=1;send('section',{section:en.target.id})}}})},{threshold:.35});
  setTimeout(function(){document.querySelectorAll('section[id],footer[id],div[id]').forEach(function(s){io.observe(s)})},800);
+
+ // Live presence heartbeat: every 20s while the page is VISIBLE, so the
+ // dashboard «موجودين دلوقتي» shows who is on the site now (last ~60s).
+ // Presence only on the server — never counts as a visit/click.
+ function heartbeat(){if(document.visibilityState==='visible')send('heartbeat',{section:currentSection})}
+ setInterval(heartbeat,20000);
+ setTimeout(heartbeat,3000); // confirm presence + current section soon after entry
 
  // Session duration: count only VISIBLE time, send deltas every 30s + on hide/leave
  var visibleSince=document.visibilityState==='visible'?Date.now():null,pendingSec=0;
@@ -45,8 +52,8 @@
    var whole=Math.floor(pendingSec);if(whole>0){pendingSec-=whole;totalVisibleSec+=whole;send('duration',{seconds:whole})}}
  setInterval(function(){if(document.visibilityState==='visible')flushDuration()},30000);
  document.addEventListener('visibilitychange',function(){
-   if(document.visibilityState==='hidden'){flushDuration();visibleSince=null;sendScrollFinal()}
-   else visibleSince=Date.now();
+   if(document.visibilityState==='hidden'){flushDuration();visibleSince=null;sendScrollFinal();send('heartbeat',{hidden:true,section:currentSection})}
+   else{visibleSince=Date.now();heartbeat()}
  });
 
  // Scroll depth: milestones 25/50/75/100 once per session + final max on leave
