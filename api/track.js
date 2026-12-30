@@ -625,6 +625,10 @@ export default async function handler(req,res){
         fpSig:sig.eligible||sig.model?sig:(meta.fpSig||undefined),screen:ev.screen,lang:ev.lang,
         entryApps:[...new Set([...(Array.isArray(meta.entryApps)?meta.entryApps:[]),browser,...(resolved.apps||[])])],
         merged:Boolean(resolved.merged||meta.merged),
+        staySec:meta.staySec||0,lastSessionSec:meta.lastSessionSec||0,journeySessions:meta.journeySessions||0,
+        clickTotal:meta.clickTotal||0,clickLabels:Array.isArray(meta.clickLabels)?meta.clickLabels.slice(-20):[],
+        whatsappClicksDev:meta.whatsappClicksDev||0,maxScroll:meta.maxScroll||0,
+        sectionsSeen:Array.isArray(meta.sectionsSeen)?meta.sectionsSeen.slice(-20):[],lastSection:meta.lastSection||'',
         kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs)};
       await hset('ehab:deviceMeta',visitor,JSON.stringify(meta));
       ev.deviceVisits=deviceVisits;ev.deviceDays=days.length;
@@ -632,13 +636,22 @@ export default async function handler(req,res){
       if(isNew)await alert(`👀 زائر جديد على البروتفوليو (${device==='mobile'?(phoneModel||'تلفون'):'لاب'}، من ${source}${geoInfo.kom?'، 📍 الكوم الطويل':geoInfo.kfs?'، كفر الشيخ':geo!=='unknown'?'، '+geo:''})`);
     }
   }
+  // Per-person journey («قعد قد إيه وضغط على إيه ووصل لفين»): cumulative
+  // fields kept inside the device's own deviceMeta record. Pageview rebuilds
+  // meta from scratch, so journey fields are preserved there explicitly.
+  async function updateJourney(fn){
+    if(!visitor||visitor==='unknown')return;
+    let m={};try{m=JSON.parse(await hget('ehab:deviceMeta',visitor)||'{}')}catch{m={}}
+    if(!m||!m.code)return; // no pageview yet for this device — nothing to attach to
+    fn(m);await hset('ehab:deviceMeta',visitor,JSON.stringify(m));
+  }
   if(type==='click'){
     await hincr('ehab:totals','click');
     await hincr('ehab:clicks',ev.label); // top button
     const project=clean(b.project,60);
     if(project&&project!=='unknown'){ev.project=project;await hincr('ehab:projects',project);await hincr('ehab:projects:day:'+day,project)}
     if(b.contact&&visitor&&visitor!=='unknown')await sadd('ehab:visitors:contact',visitor); // conversion: any contact click
-    const isTwet=Boolean(b.twet)||/twet\.link/i.test(String(b.href||''))||/twet/i.test(ev.label);
+    const isTwet=Boolean(b.twet)||/twet\.link|twet-link-e7abashraf/i.test(String(b.href||''))||/twet/i.test(ev.label);
     if(isTwet){
       ev.twet=true;
       await hincr('ehab:totals','twetClicks');
@@ -657,8 +670,18 @@ export default async function handler(req,res){
       const ownerName=(visitor&&visitor!=='unknown')?await hget('ehab:deviceNames',visitor):null;
       await alert(`💬 ${ownerName?ownerName+' ضغط':'حد ضغط'} زر واتساب على البروتفوليو (${device==='mobile'?(phoneModel||'تلفون'):'لاب'})`);
     }
+    await updateJourney(m=>{
+      m.clickTotal=(m.clickTotal||0)+1;
+      const lbl=(project&&project!=='unknown')?project:(b.whatsapp?'واتساب':ev.label);
+      m.clickLabels=[...(Array.isArray(m.clickLabels)?m.clickLabels:[]),lbl].slice(-20);
+      if(b.whatsapp)m.whatsappClicksDev=(m.whatsappClicksDev||0)+1;
+      m.lastClickT=Date.now();
+    });
   }
-  if(type==='section'){await hincr('ehab:totals','section');await hincr('ehab:sections',ev.section)} // top section
+  if(type==='section'){await hincr('ehab:totals','section');await hincr('ehab:sections',ev.section);
+    await updateJourney(m=>{const seen=new Set(Array.isArray(m.sectionsSeen)?m.sectionsSeen:[]);seen.add(ev.section);
+      m.sectionsSeen=[...seen].slice(-20);m.lastSection=ev.section;});
+  } // top section
   if(type==='duration'){
     // Client sends visible-seconds deltas; session counted once for the average.
     const secs=Math.max(0,Math.min(3600,Math.round(Number(b.seconds)||0)));
@@ -668,6 +691,7 @@ export default async function handler(req,res){
       if(session&&session!=='unknown'&&await sadd('ehab:duration:sessions',session)){
         await hincr('ehab:duration','sessions');await hincr('ehab:duration:day:'+day,'sessions');
       }
+      await updateJourney(m=>{m.staySec=(m.staySec||0)+secs;m.lastStayT=Date.now()});
     }
     return res.status(204).end(); // don't flood recent-events with duration pings
   }
@@ -680,6 +704,7 @@ export default async function handler(req,res){
     if(b.final&&session&&session!=='unknown'&&await sadd('ehab:scroll:sessions',session)){
       await hincr('ehab:scroll','sessions');await hincr('ehab:scroll','maxTotal',pct);
     }
+    if(pct>0)await updateJourney(m=>{if(pct>(m.maxScroll||0))m.maxScroll=pct;m.lastScroll=pct});
     return res.status(204).end();
   }
   if(type==='exit'){
@@ -689,6 +714,8 @@ export default async function handler(req,res){
       await hincr('ehab:exit','total');
       const secs=Number(b.seconds)||0;
       if(secs<10&&!b.interacted)await hincr('ehab:exit','bounce');
+      await updateJourney(m=>{m.lastSessionSec=Math.max(0,Math.min(86400,Math.round(secs)));
+        m.journeySessions=(m.journeySessions||0)+1});
     }
     return res.status(204).end();
   }

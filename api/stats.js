@@ -145,6 +145,14 @@ export default async function handler(req,res){
    if(!(latest.modelApprox&&g.phoneModel&&!g.modelApprox)){g.phoneModel=latest.phoneModel||g.phoneModel;g.modelApprox=latest.modelApprox||undefined}g.os=latest.os||g.os;g.browser=latest.browser||g.browser;
    g.source=latest.source||g.source;g.geo=latest.geo||g.geo;g.kom=Boolean(g.kom||m.kom);g.kfs=Boolean(g.kfs||m.kfs);
    g.twetFrom=Boolean(g.twetFrom||m.twetFrom);g.twetClicks=(g.twetClicks||0)+(m.twetClicks||0);
+   // Journey merge across aliases: sums for time/clicks, max for scroll, union for sections.
+   g.staySec=(g.staySec||0)+(m.staySec||0);g.clickTotal=(g.clickTotal||0)+(m.clickTotal||0);
+   g.whatsappClicksDev=(g.whatsappClicksDev||0)+(m.whatsappClicksDev||0);
+   g.journeySessions=(g.journeySessions||0)+(m.journeySessions||0);
+   g.maxScroll=Math.max(g.maxScroll||0,m.maxScroll||0);
+   g.clickLabels=[...(g.clickLabels||[]),...(Array.isArray(m.clickLabels)?m.clickLabels:[])].slice(-20);
+   g.sectionsSeen=[...new Set([...(g.sectionsSeen||[]),...(Array.isArray(m.sectionsSeen)?m.sectionsSeen:[])])].slice(-20);
+   if((m.lastT||0)>=(g.lastT||0)){g.lastSessionSec=m.lastSessionSec||g.lastSessionSec||0;g.lastSection=m.lastSection||g.lastSection||''}
    g.firstDay=[g.firstDay,m.firstDay].filter(Boolean).sort()[0];g.lastT=Math.max(g.lastT||0,m.lastT||0);
    if(id===cid){g.code=m.code;g.color=m.color}
  }
