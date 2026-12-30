@@ -83,7 +83,7 @@
     lang:navigator.language,screen:screen.width+'x'+screen.height,
     utm:new URLSearchParams(location.search).get('utm_source')||'',
     model:uaModel,platform:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'',
-    label:'/e7abashraf',bot:botSuspect};
+    label:'/e7abashraf',bot:botSuspect,fp:{dpr:window.devicePixelRatio||'',colorDepth:screen.colorDepth||'',tz:(function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})(),touch:navigator.maxTouchPoints||0,cores:navigator.hardwareConcurrency||'',memory:navigator.deviceMemory||''}};
   var sent=false;
   function send(){if(sent)return;sent=true;var s=JSON.stringify(body);
     if(navigator.sendBeacon)navigator.sendBeacon('/api/track',new Blob([s],{type:'application/json'}));
