@@ -47,9 +47,9 @@ button.saveName{padding:9px 12px;font-size:14px;white-space:nowrap;margin:0}
 const $=id=>document.getElementById(id);$('pw').value=sessionStorage.getItem('ehab_pw')||'';
 let D=null,lastEventT=0,firstLoad=true;
 const AR={mobile:'📱 تلفون',desktop:'💻 لاب / كمبيوتر',direct:'مباشر (من غير لينك)',pageview:'دخول',click:'ضغطة',section:'شاف قسم',scroll:'وصل لآخر الصفحة',heartbeat:'موجود دلوقتي',
- whatsapp:'واتساب',facebook:'فيسبوك',instagram:'إنستجرام',tiktok:'تيك توك',google:'جوجل',linkedin:'لينكدإن',github:'GitHub',mostaql:'مستقل',x:'إكس',telegram:'تيليجرام',qr:'QR',unknown:'غير معروف'};
+ whatsapp:'واتساب',facebook:'فيسبوك',instagram:'إنستجرام',tiktok:'تيك توك',google:'جوجل',linkedin:'لينكدإن',github:'GitHub',mostaql:'مستقل',x:'إكس',telegram:'تيليجرام',qr:'QR',twet:'تويت لينك',unknown:'غير معروف'};
 function ar(k){return AR[k]||k}
-const SECTION_AR={hero:'أول الصفحة',home:'أول الصفحة',about:'عنه',work:'الأعمال',works:'الأعمال',projects:'الأعمال',services:'الخدمات',studio:'العرض الحي',contact:'التواصل',footer:'آخر الصفحة'};
+const SECTION_AR={hero:'أول الصفحة',home:'أول الصفحة',about:'عنه',work:'الأعمال',works:'الأعمال',projects:'الأعمال',services:'الخدمات',studio:'العرض الحي',contact:'التواصل',reach:'روابط التواصل فوق',footer:'آخر الصفحة'};
 function sectionAr(k){return SECTION_AR[k]||k||''}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function rows(o,limit,prefix){return Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).slice(0,limit||15).map(([k,v])=>`<tr><td>${esc(ar(k))}</td><td><b>${v}</b>${prefix?delta(prefix+'.'+k):''}</td></tr>`).join('')||'<tr><td>لسه مفيش</td></tr>'}
@@ -75,7 +75,7 @@ function snapshotMetrics(d){const m={};const put=(k,v)=>{if(typeof v==='number'&
  put('newVisitors',d.newVisitors);put('returningVisits',d.returningVisits);put('uniqueMobile',d.uniqueMobile);put('uniqueDesktop',d.uniqueDesktop);
  put('durationSessions',d.durationSessions);put('exitSessions',d.exitSessions);put('qrVisitors',d.qrVisitors);put('qrVisits',d.qrVisits);
  put('bottomVisitors',d.bottomVisitors);put('scrollSessions',(d.scroll||{}).sessions);
- put('repeatDevices',d.repeatDevices);put('mapVisitors',mapData(d).egyptVisitors);put('mapForeignVisitors',mapData(d).foreignVisitors);put('returnedAnotherDayDevices',d.returnedAnotherDayDevices);
+ put('repeatDevices',d.repeatDevices);put('twetVisitors',d.twetVisitors);put('twetVisits',d.twetVisits);put('twetClicks',d.twetClicks);put('twetClickVisitors',d.twetClickVisitors);put('mapVisitors',mapData(d).egyptVisitors);put('mapForeignVisitors',mapData(d).foreignVisitors);put('returnedAnotherDayDevices',d.returnedAnotherDayDevices);
  const w=d.week||{};put('weekUnique',w.uniqueVisitors);put('weekVisits',w.visits);put('weekNew',w.newVisitors);put('weekWhatsapp',w.whatsappClicks);
  (w.days||[]).forEach(x=>{put('weekDay.'+x.day+'.unique',x.unique);put('weekDay.'+x.day+'.visits',x.visits);put('weekDay.'+x.day+'.new',x.newVisitors);put('weekDay.'+x.day+'.mobile',x.mobile);put('weekDay.'+x.day+'.desktop',x.desktop);put('weekDay.'+x.day+'.whatsapp',x.whatsapp)});
  (d.deviceList||[]).forEach(x=>{if(x.id)put('device.'+x.id+'.visits',x.visits)});
@@ -206,21 +206,39 @@ function digestHtml(d){let inner='';
     return `<div class="digestLine">${g.color?`<span class="dot" style="background:${esc(g.color)}"></span>`:''}${who}${g.model?' <small>📱 '+esc(g.model)+'</small>':g.device?' <small>'+ar(g.device)+'</small>':''}<br>${acts.join(' • ')}<br><small>${g.source?'من '+esc(ar(g.source))+' • ':''}${g.kom?'📍 الكوم الطويل • ':g.kfs?'كفر الشيخ • ':g.geo&&g.geo!=='unknown'?esc(g.geo)+' • ':''}آخر حاجة ${new Date(g.lastT).toLocaleString('ar-EG')}</small></div>`}).join('');}
  return `<div class="card"><h2>🆕 اللي حصل من آخر مرة شفت</h2>${inner}<small>الملخص من آخر أحداث متسجلة بعد آخر مرة فتحت اللوحة من الجهاز ده.</small></div>`}
 function liveHtml(d,match){const list=(d.liveNow||[]).filter(x=>match(x.ownerName)||match(x.code)||match(x.phoneModel)||match(x.source)||match(x.geo)||(x.kom&&match('الكوم الطويل'))||(x.kfs&&match('كفر الشيخ')));
- const body=list.length?list.map(x=>`<div class="digestLine"><span class="liveDot"></span>${x.color?`<span class="dot" style="background:${esc(x.color)}"></span>`:''}${x.ownerName?'<b>'+esc(x.ownerName)+'</b> <small>('+esc(x.code||'')+')</small>':'<b>'+esc(x.code||'زائر')+'</b>'} ${ar(x.device)}${x.phoneModel?' <small>📱 '+esc(x.phoneModel)+(x.os?' • '+esc(x.os):'')+'</small>':''}<br><small>${x.section?'واقف عند قسم: '+esc(sectionAr(x.section))+' • ':''}من ${esc(ar(x.source||''))}${x.kom?' • 📍 الكوم الطويل':x.kfs?' • كفر الشيخ':x.geo&&x.geo!=='unknown'?' • '+esc(x.geo):''} • آخر إشارة من ${x.secondsAgo==null?'':x.secondsAgo} ثانية</small></div>`).join('')
+ const body=list.length?list.map(x=>`<div class="digestLine"><span class="liveDot"></span>${x.color?`<span class="dot" style="background:${esc(x.color)}"></span>`:''}${x.ownerName?'<b>'+esc(x.ownerName)+'</b> <small>('+esc(x.code||'')+')</small>':'<b>'+esc(x.code||'زائر')+'</b>'} ${ar(x.device)}${x.phoneModel?' <small>📱 '+esc(x.phoneModel)+(x.os?' • '+esc(x.os):'')+'</small>':''}<br><small>${x.section?'واقف عند قسم: '+esc(sectionAr(x.section))+' • ':''}من ${esc(ar(x.source||''))}${x.kom?' • 📍 الكوم الطويل':x.kfs?' • كفر الشيخ':x.geo&&x.geo!=='unknown'?' • '+esc(x.geo):''} • آخر إشارة من ${x.secondsAgo==null?'':x.secondsAgo} ثانية</small>${x.visitor?`<div class="nameRow"><input class="devName" data-id="${esc(x.visitor)}" value="${esc(x.ownerName||'')}" placeholder="اسم صاحب الجهاز" maxlength="40" oninput="this.dataset.dirty=1"><button class="saveName" onclick="saveName(this)">حفظ الاسم</button></div>`:''}</div>`).join('')
   :'<p>مفيش حد في الموقع دلوقتي.</p>';
  return `<div class="card"><h2>🟢 موجودين في الموقع دلوقتي (${(d.liveNow||[]).length})</h2>${body}<small>بيظهر اللي فتح الموقع ولسه قاعد فيه (إشارة كل 20 ثانية، وبيختفي بعد حوالي دقيقة من الخروج).</small></div>`}
+function twetHtml(d,match){const list=(d.twetDevices||[]).filter(m=>match(m.ownerName)||match(m.code)||match(m.phoneModel)||match('تويت لينك'));
+ const rows=list.length?list.map(m=>`<div class="digestLine">${m.color?`<span class="dot" style="background:${esc(m.color)}"></span>`:''}${m.ownerName?'<b>'+esc(m.ownerName)+'</b> <small>('+esc(m.code||'')+')</small>':'<b>'+esc(m.code||'جهاز')+'</b>'} ${ar(m.device)}${m.phoneModel?' <small>📱 '+esc(m.phoneModel)+(m.os?' • '+esc(m.os):'')+'</small>':''}<br><small>${m.twetFrom?'دخل من تويت لينك':''}${m.twetFrom&&m.twetClicks?' • ':''}${m.twetClicks?'ضغط على تويت لينك من هنا ×'+m.twetClicks:''} • آخر دخول ${m.lastT?new Date(m.lastT).toLocaleString('ar-EG'):'—'}</small>${m.id?`<div class="nameRow"><input class="devName" data-id="${esc(m.id)}" value="${esc(m.ownerName||'')}" placeholder="اسم صاحب الجهاز" maxlength="40" oninput="this.dataset.dirty=1"><button class="saveName" onclick="saveName(this)">حفظ الاسم</button></div>`:''}</div>`).join('')
+  :'<p>لسه مفيش حد دخل من تويت لينك أو ضغط عليه من هنا. العدّ بيبدأ من نشر التحديث ده.</p>';
+ return `<div class="card"><h2>🔗 تويت لينك</h2><div class="grid">
+ <div class="card"><div class="num">${d.twetVisitors||0}</div>زوار دخلوا من تويت لينك${delta('twetVisitors')}<small>${d.twetVisits||0}${deltaInline('twetVisits')} زيارة منه</small></div>
+ <div class="card"><div class="num">${d.twetClicks||0}</div>ضغطات على تويت لينك من البروتفوليو${delta('twetClicks')}<small>${d.twetClickVisitors||0}${deltaInline('twetClickVisitors')} زائر ضغط</small></div></div>
+ ${rows}<small>الاسم بيظهر لو سمّيت الجهاز قبل كده، ونوع التلفون من متصفح الزائر. اللي يدخل من تويت لينك بيتحسب مصدره «تويت لينك».</small></div>`}
+function nameOverrides(){try{return JSON.parse(localStorage.getItem('ehab_device_names')||'{}')}catch(e){return{}}}
+function applyNameOverrides(d){const ov=nameOverrides();const fix=(id,cur)=>cur||ov[id]||'';
+ (d.deviceList||[]).forEach(m=>{m.ownerName=fix(m.id,m.ownerName)});
+ (d.events||[]).forEach(e=>{e.ownerName=fix(e.visitor,e.ownerName)});
+ (d.liveNow||[]).forEach(x=>{x.ownerName=fix(x.visitor,x.ownerName)});
+ (d.twetDevices||[]).forEach(m=>{m.ownerName=fix(m.id,m.ownerName)});return d}
 async function saveName(btn){const input=btn.parentElement.querySelector('.devName');if(!input)return;
+ const id=input.dataset.id,name=input.value.trim();
  btn.disabled=true;btn.textContent='بيحفظ...';
  try{const r=await fetch('/api/stats',{method:'POST',headers:{'Content-Type':'application/json','x-stats-password':$('pw').value},
-   body:JSON.stringify({action:'nameDevice',visitor:input.dataset.id,name:input.value.trim()})});
-  if(!r.ok)throw new Error('save');
-  delete input.dataset.dirty;await load();
+   body:JSON.stringify({action:'nameDevice',visitor:id,name})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.name!==name)throw new Error('save');
+  const ov=nameOverrides();if(name)ov[id]=name;else delete ov[id];
+  try{localStorage.setItem('ehab_device_names',JSON.stringify(ov))}catch(e){}
+  delete input.dataset.dirty;btn.textContent='اتحفظ ✓';
+  await load();
  }catch(e){btn.disabled=false;btn.textContent='حفظ الاسم';alert('الاسم ما اتحفظش، جرب تاني')}}
 
 async function load(){const pw=$('pw').value;sessionStorage.setItem('ehab_pw',pw);
  const r=await fetch('/api/stats',{headers:{'x-stats-password':pw}});const d=await r.json();
  if(!r.ok){$('err').textContent=d.error||'غلط';return}
- $('login').style.display='none';$('tools').style.display='block';D=d;applyBaseline(d);
+ $('login').style.display='none';$('tools').style.display='block';D=applyNameOverrides(d);applyBaseline(d);
  checkNewVisits(d);render();
  $('notifyNote').textContent=d.alertsConfigured?'تنبيه الواتساب/الويبهوك مفعّل من إعدادات Vercel.':'تنبيه الزيارة الجديدة بيظهر هنا وانت فاتح اللوحة. تنبيه واتساب حقيقي محتاج ربط ALERT_WEBHOOK_URL في Vercel.';
 }
@@ -249,7 +267,7 @@ function render(){if(!D)return;const d=D,q=($('q').value||'').trim().toLowerCase
  const maxHour=Math.max(1,...Object.values(d.hours||{}));
  const scrollSessions=(d.scroll&&d.scroll.sessions)||0;
  const events=(d.events||[]).filter(e=>match(e.ownerName)||match(e.label)||match(e.section)||match(e.source)||match(e.geo)||match(e.deviceCode)||match(e.phoneModel)||match(e.phoneBrand)||match(ar(e.device))||(e.kom&&match('الكوم الطويل'))||(e.kfs&&match('كفر الشيخ'))).slice(0,30);
- $('app').innerHTML=`${digestHtml(d)}${liveHtml(d,match)}${d.persistent?'':'<div class="card warn">⚠️ التخزين مؤقت حاليًا لحد ما نربط Vercel KV / Upstash، الأرقام ممكن تتصفر.</div>'}
+ $('app').innerHTML=`${digestHtml(d)}${liveHtml(d,match)}${twetHtml(d,match)}${d.persistent?'':'<div class="card warn">⚠️ التخزين مؤقت حاليًا لحد ما نربط Vercel KV / Upstash، الأرقام ممكن تتصفر.</div>'}
 <div class="grid"><div class="card"><div class="num">${d.uniqueVisitors||0}</div>👥 عدد الزوار${delta('uniqueVisitors')}<small>كل جهاز بيتحسب مرة واحدة بس، حتى لو دخل تاني</small></div>
 <div class="card"><div class="num">${d.totals.pageview||0}</div>إجمالي الزيارات${delta('visits')}<small>كل دخلة بتتحسب</small></div></div>
 <div class="card"><small>🤖 فلتر البوتات شغال: الأرقام دي ناس حقيقية بس. اتستبعد <b>${d.botVisits||0}</b>${deltaInline('botVisits')} زيارة بوت/معاينة رابط لحد دلوقتي (${d.botsToday||0}${deltaInline('botsToday')} النهاردة) ومش محسوبة في أي رقم فوق.</small></div>
