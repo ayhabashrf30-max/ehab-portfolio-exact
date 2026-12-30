@@ -204,9 +204,39 @@ async function alert(text){
   }catch(e){/* alert failure must never break tracking */}
 }
 
+// CORS: Ehab's standalone short links site (separate domain) posts its
+// twet-visit events here cross-origin. Only these exact origins may read
+// responses; tracking itself stays public-by-design (no auth to weaken),
+// bot filter and counters unchanged.
+const CORS_ORIGINS=new Set([
+ 'https://e7abashraf.vercel.app',
+ 'https://ehab-ashraf-links.vercel.app',
+ 'https://e7ab-links.vercel.app',
+]);
+function cors(req,res){
+ const origin=String(req.headers.origin||'');
+ if(CORS_ORIGINS.has(origin)){
+   res.setHeader('Access-Control-Allow-Origin',origin);
+   res.setHeader('Vary','Origin');
+   res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
+   res.setHeader('Access-Control-Allow-Headers','Content-Type');
+   res.setHeader('Access-Control-Max-Age','86400');
+ }
+}
+
 export default async function handler(req,res){
+ cors(req,res);
+ if(req.method==='OPTIONS')return res.status(204).end();
  if(req.method!=='POST')return res.status(405).json({error:'POST only'});
  let b=req.body; if(typeof b==='string'){try{b=JSON.parse(b)}catch{b={}}}
+ if(!b||typeof b!=='object'||!Object.keys(b).length){
+   // text/plain sendBeacon/fetch bodies may arrive unparsed — read raw stream.
+   try{
+     const chunks=[];for await(const chunk of req)chunks.push(chunk);
+     const raw=Buffer.concat(chunks).toString('utf8');
+     if(raw)b=JSON.parse(raw);
+   }catch{b=b&&typeof b==='object'?b:{}}
+ }
  const type=clean(b.type,20); if(!['pageview','click','section','duration','scroll','exit','heartbeat','twet-visit'].includes(type))return res.status(400).json({error:'bad type'});
  const {day,hour}=cairoNow(); // Egypt time, not UTC
  const uaDevice=deviceFromUA(req.headers['user-agent']);
