@@ -81,6 +81,12 @@ export default async function handler(req,res){
      twetFrom:Boolean(m.twetFrom),twetClicks:m.twetClicks||0,visits:m.visits||0,lastT:m.lastT||0,lastTwetT:m.lastTwetT||0,source:m.source,geo:m.geo}))
    .sort((a,b)=>(b.lastTwetT||b.lastT||0)-(a.lastTwetT||a.lastT||0)).slice(0,60);
  const [twetVisitors,twetClickVisitors]=await Promise.all([scard('ehab:visitors:twet'),scard('ehab:visitors:twetclick')]);
+ // Ehab's tracking link (/e7abashraf): its own counters, kept apart from
+ // portfolio visitors/visits. Devices keyed by the same visitor id, so
+ // owner names saved in the dashboard apply here too.
+ const [twetLinkVisitors,twetLinkVisitorsToday,twetLinkDay,twetLinkSources,twetLinkDevicesRaw]=await Promise.all([
+   scard('ehab:visitors:twetlink'),scard('ehab:visitors:twetlink:day:'+today),
+   hgetall('ehab:twetlink:day'),hgetall('ehab:twetlink:sources'),hgetallRaw('ehab:twetlinkDevices')]);
  const repeatDevices=deviceList.filter(m=>m.repeat).length;
  const returnedAnotherDayDevices=deviceList.filter(m=>m.returnedAnotherDay).length;
  const regionVisitors={};
@@ -89,6 +95,8 @@ export default async function handler(req,res){
  await Promise.all(Object.keys(models).map(async m=>{modelVisitors[m]=await scard('ehab:visitors:model:'+m)}));
  const metaName={};deviceList.forEach(m=>{if(m.ownerName)metaName[m.id]=m.ownerName});
  const anyName=id=>nameOf(id)||metaName[id]||'';
+ const twetLinkDevices=Object.entries(twetLinkDevicesRaw||{}).map(([id,v])=>{try{const m=JSON.parse(v);return {...m,id,ownerName:anyName(id)}}catch{return null}}).filter(Boolean)
+   .sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,60);
  const namedEvents=(events||[]).map(e=>({...e,ownerName:anyName(e.visitor)}));
  // Live now: heartbeat/pageview within last 60s. Prune stale entries so the
  // hash does not grow forever. Bots never reach ehab:live (filtered in track).
@@ -127,6 +135,8 @@ export default async function handler(req,res){
    kfsPct:uniqueVisitors?Math.round(kfsVisitors/uniqueVisitors*100):0,
    deviceList,repeatDevices,returnedAnotherDayDevices,
    twetVisitors,twetVisits:sources.twet||0,twetClicks:totals.twetClicks||0,twetClickVisitors,twetDevices,
+   twetLinkVisitors,twetLinkVisits:totals.twetLinkVisits||0,twetLinkVisitorsToday,
+   twetLinkVisitsToday:twetLinkDay[today]||0,twetLinkSources,twetLinkDevices,
    week,alertsConfigured:Boolean(process.env.ALERT_WEBHOOK_URL),
    generatedAt:new Date().toISOString(),
  });

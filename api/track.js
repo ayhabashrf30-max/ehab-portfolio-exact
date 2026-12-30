@@ -207,7 +207,7 @@ async function alert(text){
 export default async function handler(req,res){
  if(req.method!=='POST')return res.status(405).json({error:'POST only'});
  let b=req.body; if(typeof b==='string'){try{b=JSON.parse(b)}catch{b={}}}
- const type=clean(b.type,20); if(!['pageview','click','section','duration','scroll','exit','heartbeat'].includes(type))return res.status(400).json({error:'bad type'});
+ const type=clean(b.type,20); if(!['pageview','click','section','duration','scroll','exit','heartbeat','twet-visit'].includes(type))return res.status(400).json({error:'bad type'});
  const {day,hour}=cairoNow(); // Egypt time, not UTC
  const uaDevice=deviceFromUA(req.headers['user-agent']);
  // Mobile wins: if either server UA or client (touch/small screen) says phone, it's a phone
@@ -251,6 +251,41 @@ export default async function handler(req,res){
     if(b.hidden){if(visitor&&visitor!=='unknown')await hdel('ehab:live',visitor)}
     else await touchLive(b.section);
     return res.status(204).end(); // presence only — no counters, no recent-event entry
+  }
+  if(type==='twet-visit'){
+    // Ehab's own tracking link (/e7abashraf -> links.html -> twet.link).
+    // Counted in its OWN counters only: portfolio visitors/visits/sources/
+    // models/places are never inflated by someone opening the links page.
+    // Same visitor id as the portfolio, so a device named in the dashboard
+    // is recognised here. Bots already returned above (excluded).
+    let effSource=source;
+    if(effSource==='direct'){ // in-app browsers often hide the referrer
+      if(browser==='Instagram App')effSource='instagram';
+      else if(browser==='Facebook App')effSource='facebook';
+      else if(browser==='TikTok App')effSource='tiktok';
+    }
+    ev.source=effSource;ev.twetLink=true;ev.label='دخل من لينك التتبع';
+    await hincr('ehab:totals','twetLinkVisits');
+    await hincr('ehab:twetlink:day',day);
+    await hincr('ehab:twetlink:sources',effSource);
+    if(visitor&&visitor!=='unknown'){
+      const isNew=await sadd('ehab:visitors:twetlink',visitor);
+      ev.newVisitor=Boolean(isNew);
+      await sadd('ehab:visitors:twetlink:day:'+day,visitor);
+      let m={};try{m=JSON.parse(await hget('ehab:twetlinkDevices',visitor)||'{}')}catch{m={}}
+      m={code:ident.code,color:ident.color,device,phoneModel:phoneModel||m.phoneModel||'',
+        phoneBrand:modelInfo.brand||m.phoneBrand||'',os:os||m.os||'',browser,
+        source:effSource,geo,kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs),
+        visits:(m.visits||0)+1,firstT:m.firstT||Date.now(),lastT:Date.now()};
+      await hset('ehab:twetlinkDevices',visitor,JSON.stringify(m));
+      ev.deviceVisits=m.visits;ev.returning=m.visits>1;
+      if(isNew){
+        const ownerName=await hget('ehab:deviceNames',visitor);
+        await alert(`🔗 ${ownerName?ownerName+' دخل':'حد دخل'} لينك روابطك (تويت لينك) (${device==='mobile'?(phoneModel||'تلفون'):'لاب'}، من ${effSource}${geoInfo.kom?'، 📍 الكوم الطويل':geoInfo.kfs?'، كفر الشيخ':geo!=='unknown'?'، '+geo:''})`);
+      }
+    }
+    await pushRecent(ev);
+    return res.status(204).end();
   }
   if(type==='pageview'){
     await hincr('ehab:totals','pageview'); // إجمالي الزيارات (every entry counts)
