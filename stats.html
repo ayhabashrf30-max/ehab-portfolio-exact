@@ -54,7 +54,7 @@ function sectionAr(k){return SECTION_AR[k]||k||''}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function modelTxt(o){const m=((o&&o.phoneModel)||'').replace(/\s*\(تقريبي\)\s*$/,'');return esc(m)+((o&&o.modelApprox)||/تقريبي/.test(m)?' <span class="badge approx">تقريبي</span>':'')}
 function rows(o,limit,prefix){return Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).slice(0,limit||15).map(([k,v])=>`<tr><td>${esc(ar(k))}</td><td><b>${v}</b>${prefix?delta(prefix+'.'+k):''}</td></tr>`).join('')||'<tr><td>لسه مفيش</td></tr>'}
-function dur(sec){sec=Math.round(sec||0);if(sec<60)return sec+' ثانية';return Math.floor(sec/60)+' دقيقة و '+(sec%60)+' ثانية'}
+function dur(sec){sec=Math.round(Math.abs(sec||0));if(sec<60)return sec+' ثانية';const m=Math.floor(sec/60),s=sec%60;return m+' دقيقة'+(s?' و '+s+' ثانية':'')}
 // Per-person journey line: «قعد قد إيه • ضغط على إيه • وصل لفين • شاف أقسام إيه»
 function journeyLine(m){if(!m)return'';const parts=[];
  if(m.staySec)parts.push('⏱️ قعد '+dur(m.staySec)+(m.lastSessionSec?' (آخر مرة '+dur(m.lastSessionSec)+')':''));
@@ -107,10 +107,13 @@ function applyBaseline(d){currentSnapshot=snapshotMetrics(d);let stored=null;
  sessionBaseline=st.baseline;sessionBaselineT=st.baselineT;firstBaseline=st.first;
  try{localStorage.setItem('ehab_stats_baseline_v1',JSON.stringify(st.toStore))}catch(e){}}
 function deltaVal(key){return (currentSnapshot[key]||0)-((sessionBaseline&&sessionBaseline[key])||0)}
+// Stay-time deltas are stored in seconds; show them as minutes («+28 دقيقة»)
+// instead of a raw second count («+1710») so they read at a glance.
+function deltaTxt(key,v){if(/\.staySec$/.test(key))return v>0?'+'+dur(v):v<0?'-'+dur(v):'0';return v>0?'+'+v:String(v)}
 function delta(key){if(!sessionBaseline)return'';const v=deltaVal(key);
- return `<div class="delta ${v>0?'pos':v<0?'neg':'zero'}">${v>0?'+'+v:v} من آخر مرة شفت</div>`}
+ return `<div class="delta ${v>0?'pos':v<0?'neg':'zero'}">${deltaTxt(key,v)} من آخر مرة شفت</div>`}
 function deltaInline(key){if(!sessionBaseline)return'';const v=deltaVal(key);
- return ` <span class="delta inline ${v>0?'pos':v<0?'neg':'zero'}">(${v>0?'+'+v:v} من آخر مرة)</span>`}
+ return ` <span class="delta inline ${v>0?'pos':v<0?'neg':'zero'}">(${deltaTxt(key,v)} من آخر مرة)</span>`}
 
 
 // ---- 🗺️ خريطة الزوار ----
