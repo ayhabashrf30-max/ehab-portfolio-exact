@@ -12,9 +12,9 @@ export default async function handler(req,res){
  const last7=Array.from({length:7},(_,i)=>shiftDay(today,-(6-i))); // oldest..today
  const prev7=Array.from({length:7},(_,i)=>shiftDay(today,-(13-i)));
 
- const [totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,duration,scroll,waday,browsers,screens,meta,landing,exitStats,bots,botsDay,botReasons,places,placesToday,events,
+ const [totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,duration,scroll,waday,browsers,screens,meta,landing,exitStats,bots,botsDay,botReasons,places,placesToday,models,events,
         uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday,uniqueYesterday,whatsappVisitors,contactVisitors,qrVisitors,bottomVisitors,komVisitors,kfsVisitors,komVisitorsToday,kfsVisitorsToday]=await Promise.all(
-   ['ehab:totals','ehab:dayvisits','ehab:referrers','ehab:sources','ehab:devices','ehab:langs','ehab:clicks','ehab:sections','ehab:projects','ehab:regions','ehab:hours','ehab:duration','ehab:scroll','ehab:waday','ehab:browsers','ehab:screens','ehab:meta','ehab:landing','ehab:exit','ehab:bots','ehab:bots:day','ehab:bots:reason','ehab:places','ehab:places:day:'+today].map(hgetall)
+   ['ehab:totals','ehab:dayvisits','ehab:referrers','ehab:sources','ehab:devices','ehab:langs','ehab:clicks','ehab:sections','ehab:projects','ehab:regions','ehab:hours','ehab:duration','ehab:scroll','ehab:waday','ehab:browsers','ehab:screens','ehab:meta','ehab:landing','ehab:exit','ehab:bots','ehab:bots:day','ehab:bots:reason','ehab:places','ehab:places:day:'+today,'ehab:models'].map(hgetall)
    .concat([recent(),scard('ehab:visitors'),scard('ehab:visitors:mobile'),scard('ehab:visitors:desktop'),
             scard('ehab:visitors:day:'+today),scard('ehab:visitors:day:'+yesterday),scard('ehab:visitors:whatsapp'),scard('ehab:visitors:contact'),scard('ehab:visitors:qr'),scard('ehab:visitors:bottom'),scard('ehab:visitors:kom'),scard('ehab:visitors:kfs'),scard('ehab:visitors:kom:day:'+today),scard('ehab:visitors:kfs:day:'+today)]));
 
@@ -57,10 +57,12 @@ export default async function handler(req,res){
  const returnedAnotherDayDevices=deviceList.filter(m=>m.returnedAnotherDay).length;
  const regionVisitors={};
  await Promise.all(Object.keys(regions).map(async r=>{regionVisitors[r]=await scard('ehab:visitors:region:'+r)}));
+ const modelVisitors={};
+ await Promise.all(Object.keys(models).map(async m=>{modelVisitors[m]=await scard('ehab:visitors:model:'+m)}));
  const peak=topOf(hours);
  res.setHeader('Cache-Control','no-store');
  res.json({
-   persistent,totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,scroll,browsers,screens,landing,regionVisitors,events,
+   persistent,totals,dayvisits,referrers,sources,devices,langs,clicks,sections,projects,regions,hours,scroll,browsers,screens,landing,regionVisitors,models,modelVisitors,topModel:topOf(models),events,
    uniqueVisitors,uniqueMobile,uniqueDesktop,uniqueToday,uniqueYesterday,
    visitsToday:dayvisits[today]||0,visitsYesterday:dayvisits[yesterday]||0,today,yesterday,
    newVisitors:totals.newVisitors||0,returningVisits:totals.returningVisits||0,

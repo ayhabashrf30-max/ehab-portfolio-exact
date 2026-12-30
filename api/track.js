@@ -4,6 +4,88 @@ function deviceFromUA(ua){
   // Server-side check from the real User-Agent header (authoritative over client guess)
   return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Mobi|Tablet|Silk|Kindle/i.test(ua||'')?'mobile':'desktop';
 }
+
+// ---- Phone model detection (UA + Client Hints) ----
+// Android UA / Sec-CH-UA-Model usually carry the model code (e.g. SM-A546E,
+// X695C, CPH2483); we map common codes to friendly names, else show the code.
+// iPhone/iPad Safari hides the exact model — labelled honestly as iPhone/iPad.
+const MODEL_NAMES={
+ // Samsung Galaxy S / Note / Z
+ 'SM-S918':'Samsung Galaxy S23 Ultra','SM-S916':'Samsung Galaxy S23+','SM-S911':'Samsung Galaxy S23',
+ 'SM-S928':'Samsung Galaxy S24 Ultra','SM-S926':'Samsung Galaxy S24+','SM-S921':'Samsung Galaxy S24',
+ 'SM-S938':'Samsung Galaxy S25 Ultra','SM-S936':'Samsung Galaxy S25+','SM-S931':'Samsung Galaxy S25',
+ 'SM-S908':'Samsung Galaxy S22 Ultra','SM-S906':'Samsung Galaxy S22+','SM-S901':'Samsung Galaxy S22',
+ 'SM-G998':'Samsung Galaxy S21 Ultra','SM-G996':'Samsung Galaxy S21+','SM-G991':'Samsung Galaxy S21',
+ 'SM-N986':'Samsung Galaxy Note 20 Ultra','SM-N981':'Samsung Galaxy Note 20','SM-F946':'Samsung Galaxy Z Fold5','SM-F731':'Samsung Galaxy Z Flip5','SM-F956':'Samsung Galaxy Z Fold6','SM-F741':'Samsung Galaxy Z Flip6',
+ // Samsung Galaxy A / M (very common in Egypt)
+ 'SM-A055':'Samsung Galaxy A05','SM-A057':'Samsung Galaxy A05s','SM-A065':'Samsung Galaxy A06','SM-A075':'Samsung Galaxy A07',
+ 'SM-A125':'Samsung Galaxy A12','SM-A127':'Samsung Galaxy A12','SM-A135':'Samsung Galaxy A13','SM-A137':'Samsung Galaxy A13','SM-A145':'Samsung Galaxy A14','SM-A146':'Samsung Galaxy A14 5G','SM-A155':'Samsung Galaxy A15','SM-A156':'Samsung Galaxy A15 5G','SM-A165':'Samsung Galaxy A16','SM-A166':'Samsung Galaxy A16 5G',
+ 'SM-A225':'Samsung Galaxy A22','SM-A235':'Samsung Galaxy A23','SM-A245':'Samsung Galaxy A24','SM-A255':'Samsung Galaxy A25','SM-A256':'Samsung Galaxy A25 5G','SM-A265':'Samsung Galaxy A26',
+ 'SM-A325':'Samsung Galaxy A32','SM-A336':'Samsung Galaxy A33','SM-A346':'Samsung Galaxy A34','SM-A356':'Samsung Galaxy A35','SM-A366':'Samsung Galaxy A36',
+ 'SM-A525':'Samsung Galaxy A52','SM-A526':'Samsung Galaxy A52 5G','SM-A528':'Samsung Galaxy A52s','SM-A536':'Samsung Galaxy A53','SM-A546':'Samsung Galaxy A54','SM-A556':'Samsung Galaxy A55','SM-A566':'Samsung Galaxy A56',
+ 'SM-A715':'Samsung Galaxy A71','SM-A725':'Samsung Galaxy A72','SM-A736':'Samsung Galaxy A73',
+ 'SM-M315':'Samsung Galaxy M31','SM-M325':'Samsung Galaxy M32','SM-M346':'Samsung Galaxy M34','SM-M356':'Samsung Galaxy M35','SM-M515':'Samsung Galaxy M51','SM-M526':'Samsung Galaxy M52','SM-M546':'Samsung Galaxy M54','SM-M556':'Samsung Galaxy M55',
+ // Infinix (Ehab's own NOTE 10 Pro = X695C)
+ 'X695C':'Infinix NOTE 10 Pro','X695':'Infinix NOTE 10','X693':'Infinix NOTE 10','X6833':'Infinix Hot 30','X6835':'Infinix Hot 30i','X6525':'Infinix Hot 40i','X6528':'Infinix Hot 40','X6837':'Infinix Hot 40 Pro','X6531':'Infinix Hot 50i','X6728':'Infinix Hot 50','X6850':'Infinix Hot 50 Pro+',
+ 'X669':'Infinix Hot 30 Play','X6511':'Infinix Smart 7','X6526':'Infinix Smart 8','X6532':'Infinix Smart 9','X6739':'Infinix Note 30','X6833B':'Infinix Hot 30','X6853':'Infinix Note 40','X6856':'Infinix Note 40 Pro','X6857':'Infinix Note 40 Pro+','X6873':'Infinix Note 50','X6871':'Infinix Note 50 Pro','X6876':'Infinix Note 50 Pro+',
+ 'X6731':'Infinix Zero 30','X6870':'Infinix Zero 40','X6881':'Infinix Zero 40 5G','X6816':'Infinix Hot 12','X6817':'Infinix Hot 12 Play','X6823':'Infinix Hot 20','X6827':'Infinix Hot 20S','X668':'Infinix Hot 20i','X670':'Infinix Note 12','X671':'Infinix Note 12 Pro','X676C':'Infinix Note 12 VIP',
+ // Tecno
+ 'CK7n':'Tecno Camon 30','CK6n':'Tecno Camon 30','CL7':'Tecno Camon 30 Pro','CM6':'Tecno Camon 40','CM7':'Tecno Camon 40 Pro','BG6':'Tecno Pop 8','BG7':'Tecno Pop 9','BF7':'Tecno Pop 7','KJ5':'Tecno Spark 20','KJ7':'Tecno Spark 20 Pro','KL5':'Tecno Spark 30','KL7':'Tecno Spark 30 Pro','KI5k':'Tecno Spark 10','KI7':'Tecno Spark 10 Pro','LH6n':'Tecno Pova 6','LH7n':'Tecno Pova 6 Pro','LI7':'Tecno Pova 7',
+ // Xiaomi / Redmi / POCO codes seen in Egypt
+ '22101316G':'Xiaomi 13','2211133G':'Xiaomi 13 Pro','23127PN0CG':'Xiaomi 14','2311DRK48G':'Xiaomi 14 Pro','24129PN74G':'Xiaomi 15','24090RA29G':'Redmi 13','24049RN28L':'Redmi 13C','23124RA7EO':'Redmi 13C','23117RA68G':'Redmi Note 13','2312DRA50G':'Redmi Note 13','2311FRAF5G':'Redmi Note 13 Pro','23090RA98G':'Redmi Note 13 Pro','24094RAD4G':'Redmi Note 14','24116RACCG':'Redmi Note 14 Pro','23053RN02A':'Redmi 12','23076RN4BI':'Redmi 12C','2201117TG':'Redmi Note 11','2201117TI':'Redmi Note 11','21061119AG':'Redmi 10','21121119SG':'Redmi 10C','22120RN86G':'Redmi 12C','23021RAA2Y':'Redmi A2+','2409BRN2CY':'Redmi A3','23129RAA4G':'Redmi A3','2405CRPF3G':'POCO F6','2311DRK48I':'POCO X6 Pro','2312DRA50I':'POCO X6','24040RN64Y':'POCO C65','23124PC87G':'POCO M6 Pro','24076RP19G':'POCO M6',
+ // Oppo / Realme / vivo / Honor / Huawei common codes
+ 'CPH2483':'Oppo Reno 10','CPH2525':'Oppo Reno 11','CPH2625':'Oppo Reno 12','CPH2663':'Oppo Reno 12 F','CPH2725':'Oppo Reno 13','CPH2613':'Oppo A3','CPH2641':'Oppo A3x','CPH2579':'Oppo A38','CPH2557':'Oppo A58','CPH2565':'Oppo A78','CPH2477':'Oppo A77','CPH2387':'Oppo A57','CPH2371':'Oppo A96','CPH2365':'Oppo A76','CPH2339':'Oppo A95','CPH2179':'Oppo A74','CPH2219':'Oppo Reno 6','CPH2293':'Oppo Reno 7','CPH2395':'Oppo Reno 8','CPH2423':'Oppo Reno 8T',
+ 'RMX3834':'Realme 12','RMX3842':'Realme 12 Pro','RMX3853':'Realme 12 Pro+','RMX3999':'Realme 13','RMX3941':'Realme 13 Pro','RMX3942':'Realme 13 Pro+','RMX3933':'Realme C61','RMX3930':'Realme C63','RMX3830':'Realme C67','RMX3760':'Realme 11','RMX3636':'Realme 10','RMX3751':'Realme 11 Pro','RMX3741':'Realme 11 Pro+','RMX3710':'Realme C55','RMX3581':'Realme C35','RMX3511':'Realme C33','RMX3833':'Realme 12x','RMX3938':'Realme C65',
+ 'V2327':'vivo Y100','V2313':'vivo Y27','V2246':'vivo Y35','V2239':'vivo Y22','V2254':'vivo Y36','V2342':'vivo Y28','V2352':'vivo V30','V2346':'vivo V30 Lite','V2311':'vivo V29','V2247':'vivo V27','V2207':'vivo Y16','V2219':'vivo Y02s',
+ 'BRP-NX1':'Honor X9c','ALI-NX1':'Honor X9b','RMO-NX1':'Honor 200','ELI-NX9':'Honor 200 Pro','PGT-N19':'Honor Magic6 Pro','BVL-N49':'Honor Magic6 Pro','CRT-NX1':'Honor X7b','CLK-NX1':'Honor X8b','ABR-NX1':'Honor X6b','TFY-LX1':'Honor X5 Plus',
+};
+function cleanModel(raw){
+  let m=String(raw||'').replace(/["']/g,'').trim();
+  m=m.replace(/\s+Build\/.*$/i,'').replace(/\s+/g,' ').slice(0,60);
+  if(!m||/^(unknown|k|android|linux|windows|macintosh)$/i.test(m))return '';
+  return m;
+}
+function modelLabel(raw,ua){
+  const u=String(ua||'');
+  let m=cleanModel(raw);
+  if(!m){const mm=u.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build\/|\))/i);if(mm)m=cleanModel(mm[1])}
+  // Apple: exact model is hidden by Safari — say so instead of guessing.
+  if(/iPhone/i.test(u)||/^iPhone$/i.test(m)){const v=u.match(/OS (\d+)[_.](\d+)/);return {model:'iPhone'+(v?` (iOS ${v[1]}.${v[2]})`:''),brand:'Apple',raw:'iPhone'}}
+  if(/iPad/i.test(u)||/^iPad$/i.test(m)){const v=u.match(/OS (\d+)[_.](\d+)/);return {model:'iPad'+(v?` (iOS ${v[1]}.${v[2]})`:''),brand:'Apple',raw:'iPad'}}
+  if(!m)return {model:'',brand:'',raw:''};
+  // Friendly name: exact code, then code without trailing region letter(s)
+  const code=m.replace(/[^A-Za-z0-9\-]/g,'');
+  const bare=m.replace(/^(infinix|tecno|samsung|oppo|realme|vivo|honor|huawei|xiaomi|redmi|poco)\s+/i,'');
+  const friendly=MODEL_NAMES[m]||MODEL_NAMES[bare]||MODEL_NAMES[code]||MODEL_NAMES[bare.replace(/[A-Z]$/,'')]||MODEL_NAMES[code.replace(/[A-Z]$/,'')]||MODEL_NAMES[code.replace(/[A-Z]{2}$/,'')];
+  let brand='';
+  if(friendly)brand=friendly.split(' ')[0];
+  else if(/^SM-|^GT-|^SCH-/i.test(m))brand='Samsung';
+  else if(/^(infinix|x\d{3,4})/i.test(m))brand='Infinix';
+  else if(/tecno/i.test(m))brand='Tecno';
+  else if(/redmi|poco|xiaomi|^mi /i.test(m))brand='Xiaomi';
+  else if(/^CPH/i.test(m)||/oppo/i.test(m))brand='Oppo';
+  else if(/^RMX/i.test(m)||/realme/i.test(m))brand='Realme';
+  else if(/^V\d{4}/i.test(m)||/vivo/i.test(m))brand='vivo';
+  else if(/pixel/i.test(m))brand='Google';
+  else if(/moto|motorola/i.test(m))brand='Motorola';
+  else if(/honor/i.test(m))brand='Honor';
+  else if(/huawei/i.test(m))brand='Huawei';
+  else if(/oneplus/i.test(m))brand='OnePlus';
+  else if(/nokia/i.test(m))brand='Nokia';
+  else if(/xperia/i.test(m))brand='Sony';
+  const label=friendly?(friendly.toLowerCase().includes(code.toLowerCase())||code.length<4?friendly:`${friendly} (${bare})`):(brand&&!m.toLowerCase().startsWith(brand.toLowerCase())?`${brand} ${m}`:m);
+  return {model:label.slice(0,70),brand,raw:m};
+}
+function osOf(ua,platform){
+  const u=String(ua||'');
+  let m=u.match(/Android (\d+(?:\.\d+)?)/i);if(m)return 'Android '+m[1];
+  m=u.match(/(?:iPhone OS|CPU OS) (\d+)[_.](\d+)/i);if(m)return 'iOS '+m[1]+'.'+m[2];
+  if(/Windows NT 10/i.test(u))return 'Windows 10/11';
+  if(/Mac OS X/i.test(u))return 'macOS';
+  if(/Linux/i.test(u))return 'Linux';
+  return clean(platform,30)==='unknown'?'':clean(platform,30);
+}
+
 function browserOf(ua){
   ua=String(ua||'');
   if(/FBAN|FBAV|FB_IAB/i.test(ua))return 'Facebook App';
@@ -132,7 +214,12 @@ export default async function handler(req,res){
  const session=clean(b.session,40);
  const source=sourceOf(b.referrer,b.utm);
  const geoInfo=geoOf(req.headers); const geo=geoInfo.label; const browser=browserOf(req.headers['user-agent']);
- const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
+ // Model sources, best first: Sec-CH-UA-Model header, client-sent hint/UA model, server UA parse.
+ const hintModel=cleanModel(req.headers['sec-ch-ua-model']);
+ const modelInfo=modelLabel(hintModel||b.model,req.headers['user-agent']);
+ const phoneModel=device==='mobile'?(modelInfo.model||'تلفون (الموديل مش ظاهر)'):(modelInfo.model||'');
+ const os=osOf(req.headers['user-agent'],b.platform);
+ const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,phoneModel,phoneBrand:modelInfo.brand||undefined,os:os||undefined,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
  const ident=(visitor&&visitor!=='unknown')?deviceIdentity(visitor):{code:'',color:''};
  if(ident.code){ev.deviceCode=ident.code;ev.deviceColor=ident.color}
  try{
@@ -158,6 +245,8 @@ export default async function handler(req,res){
     if(source==='qr'&&visitor&&visitor!=='unknown')await sadd('ehab:visitors:qr',visitor); // QR visitors
     await hincr('ehab:langs',ev.lang);
     await hincr('ehab:browsers',browser);
+    if(phoneModel){await hincr('ehab:models',phoneModel);
+      if(visitor&&visitor!=='unknown')await sadd('ehab:visitors:model:'+phoneModel,visitor)} // top phone models, unique + visits
     if(ev.screen&&ev.screen!=='unknown')await hincr('ehab:screens',ev.screen);
     await hsetnx('ehab:meta','firstVisit',Date.now()); // first visit ever (never overwritten)
     await hset('ehab:meta','lastVisit',Date.now());
@@ -191,13 +280,13 @@ export default async function handler(req,res){
       let meta={};try{meta=JSON.parse(await hget('ehab:deviceMeta',visitor)||'{}')}catch{meta={}}
       const days=Array.isArray(meta.days)?meta.days:[];
       if(!days.includes(day))days.push(day);
-      meta={code:ident.code,color:ident.color,device,visits:deviceVisits,days:days.slice(-60),
+      meta={code:ident.code,color:ident.color,device,phoneModel:phoneModel||meta.phoneModel||'',phoneBrand:modelInfo.brand||meta.phoneBrand||'',os:os||meta.os||'',browser,visits:deviceVisits,days:days.slice(-60),
         firstDay:meta.firstDay||day,lastDay:day,lastT:Date.now(),source,geo,
         kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs)};
       await hset('ehab:deviceMeta',visitor,JSON.stringify(meta));
       ev.deviceVisits=deviceVisits;ev.deviceDays=days.length;
       ev.returning=deviceVisits>1;ev.returnedAnotherDay=days.length>1;
-      if(isNew)await alert(`👀 زائر جديد على البروتفوليو (${device==='mobile'?'تلفون':'لاب'}، من ${source}${geoInfo.kom?'، 📍 الكوم الطويل':geoInfo.kfs?'، كفر الشيخ':geo!=='unknown'?'، '+geo:''})`);
+      if(isNew)await alert(`👀 زائر جديد على البروتفوليو (${device==='mobile'?(phoneModel||'تلفون'):'لاب'}، من ${source}${geoInfo.kom?'، 📍 الكوم الطويل':geoInfo.kfs?'، كفر الشيخ':geo!=='unknown'?'، '+geo:''})`);
     }
   }
   if(type==='click'){
