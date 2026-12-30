@@ -66,18 +66,18 @@
     return '' +
       '<header class="nav" id="nav">' +
         '<div class="nav__inner">' +
+          '<button class="nav__toggle" type="button" id="menuOpen" aria-expanded="false" aria-controls="menu">' +
+            '<span class="nav__bars" aria-hidden="true"><i></i><i></i></span>' +
+            '<span>' + esc(t('menu')) + '</span>' +
+          '</button>' +
+          '<nav class="nav__links" aria-label="Sections"><ul>' + links + '</ul></nav>' +
           '<a class="brand" href="#top" aria-label="' + esc(p.first + ' ' + p.last) + '">' +
-            '<img class="brand__mark brand__logo" src="assets/img/logo.jpg" alt="" aria-hidden="true" width="38" height="38">' +
+            '<img class="brand__mark brand__logo" src="assets/img/logo.jpg" alt="" aria-hidden="true" width="34" height="34">' +
             '<span class="brand__name">' + esc(p.first + ' ' + p.last) + '</span>' +
           '</a>' +
-          '<nav class="nav__links" aria-label="Sections"><ul>' + links + '</ul></nav>' +
           '<div class="nav__actions">' +
             '<button class="lang" type="button" id="langToggle" lang="' + (lang === 'ar' ? 'en' : 'ar') + '">' + esc(t('langSwitch')) + '</button>' +
             '<a class="btn btn--sm nav__cta" href="#contact">' + esc(t('contactKicker')) + '</a>' +
-            '<button class="nav__toggle" type="button" id="menuOpen" aria-expanded="false" aria-controls="menu">' +
-              '<span class="nav__bars" aria-hidden="true"><i></i><i></i></span>' +
-              '<span>' + esc(t('menu')) + '</span>' +
-            '</button>' +
           '</div>' +
         '</div>' +
         '<div class="nav__progress" id="progress" aria-hidden="true"></div>' +
