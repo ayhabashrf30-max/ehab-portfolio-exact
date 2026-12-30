@@ -34,3 +34,16 @@ export function shiftDay(day,delta){
 export async function hget(key,field){if(persistent)return redis(['HGET',key,field]);const h=mem.hashes.get(key)||{};return field in h?h[field]:null}
 export async function hdel(key,field){if(persistent)return redis(['HDEL',key,field]);const h=mem.hashes.get(key)||{};const had=field in h;delete h[field];mem.hashes.set(key,h);return had?1:0}
 export async function hgetallRaw(key){if(persistent){const a=await redis(['HGETALL',key])||[];const o={};for(let i=0;i<a.length;i+=2)o[a[i]]=a[i+1];return o}return mem.hashes.get(key)||{}}
+// Whole-key delete + recent-list rewrite. Used ONLY by the explicit
+// twet-only reset («تصفير تويت لينك») in stats.js — portfolio stats keys
+// are never passed here.
+export async function delKey(key){if(persistent)return redis(['DEL',key]);const had=mem.hashes.delete(key)||mem.sets.delete(key);return had?1:0}
+export async function recentAll(){if(persistent){const a=await redis(['LRANGE','ehab:recent',0,199])||[];return a.map(x=>{try{return JSON.parse(x)}catch{return{}}})}return mem.list.slice()}
+export async function replaceRecent(list){
+  if(persistent){
+    await redis(['DEL','ehab:recent']);
+    if(list.length)await redis(['RPUSH','ehab:recent',...list.map(v=>JSON.stringify(v))]);
+    return list.length;
+  }
+  mem.list=list.slice(0,200);return mem.list.length;
+}

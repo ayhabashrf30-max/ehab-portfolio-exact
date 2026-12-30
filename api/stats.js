@@ -1,4 +1,4 @@
-import {hgetall,recent,persistent,scard,sunioncard,cairoNow,shiftDay,hgetallRaw,hset,hdel,hget,clean} from './_store.js';
+import {hgetall,recent,persistent,scard,sunioncard,cairoNow,shiftDay,hgetallRaw,hset,hdel,hget,clean,delKey,recentAll,replaceRecent} from './_store.js';
 import crypto from 'crypto';
 function ok(given){const want=process.env.STATS_PASSWORD;if(!want||!given)return false;const a=Buffer.from(given),b=Buffer.from(want);return a.length===b.length&&crypto.timingSafeEqual(a,b)}
 function topOf(o){const e=Object.entries(o||{}).sort((a,b)=>b[1]-a[1]);return e.length?{name:e[0][0],count:e[0][1]}:null}
@@ -27,6 +27,43 @@ export default async function handler(req,res){
      if(!targetName&&fromName)await hset('ehab:deviceNames',target,fromName);
      res.setHeader('Cache-Control','no-store');
      return res.json({ok:true,visitor:from,target});
+   }
+   // «تصفير تويت لينك» — Ehab explicitly asked to clear ONLY the twet
+   // section and start it clean («شيل كل الظاهرين دلوقتي في تويت لينك،
+   // صفرهم، عايز ابدا نظيف»). Portfolio visitors/visits/every other stat
+   // and device names are NOT touched (standing no-reset rule stays).
+   if(b&&b.action==='resetTwet'){
+     // Day keys to clean per-day twet sets/source fields: from the twet
+     // day hash + portfolio dayvisits days (covers every recorded day).
+     const [twetDays,portfolioDays]=await Promise.all([hgetall('ehab:twetlink:day'),hgetall('ehab:dayvisits')]);
+     const days=[...new Set([...Object.keys(twetDays||{}),...Object.keys(portfolioDays||{})])];
+     await Promise.all([
+       // Tracking-link counters/devices/sources
+       delKey('ehab:twetlink:day'),delKey('ehab:twetlink:sources'),delKey('ehab:twetlinkDevices'),
+       delKey('ehab:visitors:twetlink'),
+       // Came-from-twet + clicked-to-twet
+       delKey('ehab:visitors:twet'),delKey('ehab:visitors:twetclick'),delKey('ehab:twetday'),
+       // Totals fields shown in the twet section
+       hdel('ehab:totals','twetLinkVisits'),hdel('ehab:totals','twetClicks'),
+       // Twet as a portfolio source (twetVisits = sources.twet)
+       hdel('ehab:sources','twet'),
+       ...days.flatMap(d=>[delKey('ehab:visitors:twetlink:day:'+d),hdel('ehab:sources:day:'+d,'twet')]),
+     ]);
+     // Device records stay (names/colours/portfolio history intact) —
+     // only their twet fields are cleared so the twet device list empties.
+     const metaRaw=await hgetallRaw('ehab:deviceMeta');
+     await Promise.all(Object.entries(metaRaw||{}).map(async([id,v])=>{
+       let m;try{m=JSON.parse(v)}catch{return}
+       if(!m.twetFrom&&!(m.twetClicks>0)&&!m.lastTwetT)return;
+       delete m.twetFrom;delete m.twetClicks;delete m.lastTwetT;
+       await hset('ehab:deviceMeta',id,JSON.stringify(m));
+     }));
+     // Recent events: drop twet-visit entries only; portfolio events stay.
+     const evs=await recentAll();
+     const kept=evs.filter(e=>e&&e.type!=='twet-visit');
+     if(kept.length!==evs.length)await replaceRecent(kept);
+     res.setHeader('Cache-Control','no-store');
+     return res.json({ok:true,reset:'twet',removedEvents:evs.length-kept.length});
    }
    if(!b||b.action!=='nameDevice')return res.status(400).json({error:'bad action'});
    let visitor=clean(b.visitor,64);
