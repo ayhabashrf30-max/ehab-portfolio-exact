@@ -122,18 +122,18 @@ body::after{
   border-bottom-color:var(--line);
 }
 .nav__inner{
-  display:flex;align-items:center;gap:12px;
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
   padding:12px var(--gutter);
   max-width:var(--max);margin:0 auto;
 }
-.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;min-height:44px}
+.brand{position:relative;grid-column:2;justify-self:center;display:inline-flex;align-items:center;gap:8px;text-decoration:none;min-height:44px}
 .brand__mark{
-  width:38px;height:38px;border-radius:11px;display:block;object-fit:cover;flex:none;
+  width:34px;height:34px;border-radius:10px;display:block;object-fit:cover;flex:none;
   border:1px solid rgba(240,234,220,.22);background:#081826;
 }
-.brand__name{font-size:13.5px;font-weight:500;letter-spacing:.01em;white-space:nowrap}
-.nav__links{display:none}
-.nav__actions{margin-inline-start:auto;display:flex;align-items:center;gap:8px}
+.brand__name{display:none;font-size:13.5px;font-weight:500;letter-spacing:.01em;white-space:nowrap}
+.nav__links{display:none;grid-column:1;justify-self:start}
+.nav__actions{grid-column:3;justify-self:end;display:flex;align-items:center;gap:8px}
 .lang{
   min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);
   background:transparent;cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.1em;
@@ -142,6 +142,7 @@ body::after{
 .lang:hover{color:var(--bone);border-color:rgba(245,241,232,.4)}
 .nav__cta{display:none}
 .nav__toggle{
+  grid-column:1;justify-self:start;
   display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 14px;
   border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;
   font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
@@ -443,6 +444,14 @@ html[lang="ar"] .footer__bar{font-family:var(--sans);letter-spacing:0;font-size:
 .noscript{padding:80px 24px;max-width:520px;margin:0 auto;font-family:var(--sans)}
 .noscript h1{font-family:var(--display);font-size:44px;line-height:1}
 
+@media (min-width:760px) and (max-width:1023px){
+  .nav__links a{padding:0 9px;font-size:12.5px}
+}
+@media (min-width:760px){
+  /* name sits beside the logo without pushing it off-center */
+  .brand__name{display:inline;font-size:14px;position:absolute;inset-inline-start:calc(100% + 8px);top:50%;transform:translateY(-50%)}
+}
+
 /* ------------------------------------------------------------- breakpoints */
 @media (min-width:560px){
   :root{--gutter:28px}
@@ -453,17 +462,15 @@ html[lang="ar"] .footer__bar{font-family:var(--sans);letter-spacing:0;font-size:
 
 @media (min-width:760px){
   :root{--gutter:40px;--radius:30px}
-  .nav__links{display:block;margin-inline:auto}
+  .nav__links{display:block}
   .nav__links ul{display:flex;align-items:center;gap:4px}
   .nav__links a{
     display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;
     text-decoration:none;font-size:13.5px;color:var(--bone-dim);transition:color .3s,background .3s;
   }
   .nav__links a:hover{color:var(--bone);background:rgba(245,241,232,.06)}
-  .nav__actions{margin-inline-start:0}
   .nav__cta{display:inline-flex}
   .nav__toggle{display:none}
-  .brand__name{font-size:14px}
 
   .hero{padding-top:132px;padding-bottom:34px}
   .hero__inner{text-align:center}
