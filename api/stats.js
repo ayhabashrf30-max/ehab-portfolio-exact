@@ -142,7 +142,7 @@ export default async function handler(req,res){
    g.entryApps=[...new Set([...(g.entryApps||[]),...(m.entryApps||[])])];
    g.merged=true;if(cid!==id)g.aliasIds.push(id);
    g.ownerName=g.ownerName||nameOf(id)||m.ownerName||'';
-   g.phoneModel=latest.phoneModel||g.phoneModel;g.os=latest.os||g.os;g.browser=latest.browser||g.browser;
+   if(!(latest.modelApprox&&g.phoneModel&&!g.modelApprox)){g.phoneModel=latest.phoneModel||g.phoneModel;g.modelApprox=latest.modelApprox||undefined}g.os=latest.os||g.os;g.browser=latest.browser||g.browser;
    g.source=latest.source||g.source;g.geo=latest.geo||g.geo;g.kom=Boolean(g.kom||m.kom);g.kfs=Boolean(g.kfs||m.kfs);
    g.twetFrom=Boolean(g.twetFrom||m.twetFrom);g.twetClicks=(g.twetClicks||0)+(m.twetClicks||0);
    g.firstDay=[g.firstDay,m.firstDay].filter(Boolean).sort()[0];g.lastT=Math.max(g.lastT||0,m.lastT||0);
@@ -154,7 +154,7 @@ export default async function handler(req,res){
    .sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,200);
  // Twet.link: devices that arrived from it and/or clicked to it from here.
  const twetDevices=deviceList.filter(m=>m.twetFrom||(m.twetClicks||0)>0)
-   .map(m=>({id:m.id,ownerName:m.ownerName,code:m.code,color:m.color,device:m.device,phoneModel:m.phoneModel,os:m.os,
+   .map(m=>({id:m.id,ownerName:m.ownerName,code:m.code,color:m.color,device:m.device,phoneModel:m.phoneModel,modelApprox:m.modelApprox||undefined,os:m.os,
      twetFrom:Boolean(m.twetFrom),twetClicks:m.twetClicks||0,visits:m.visits||0,lastT:m.lastT||0,lastTwetT:m.lastTwetT||0,source:m.source,geo:m.geo}))
    .sort((a,b)=>(b.lastTwetT||b.lastT||0)-(a.lastTwetT||a.lastT||0)).slice(0,60);
  const [twetVisitors,twetClickVisitors]=await Promise.all([scard('ehab:visitors:twet'),scard('ehab:visitors:twetclick')]);
@@ -228,7 +228,7 @@ export default async function handler(req,res){
  };
  for(let i=0;i<deviceList.length;i++)for(let j=i+1;j<deviceList.length;j++){
    const a=deviceList[i],b=deviceList[j];const c=clueOf(a,b);if(!c)continue;
-   const slim=m=>({id:m.id,ownerName:m.ownerName||'',code:m.code||'',color:m.color||'',device:m.device,phoneModel:m.phoneModel||'',os:m.os||'',visits:m.visits||0,lastT:m.lastT||0,entryApps:m.entryApps||[]});
+   const slim=m=>({id:m.id,ownerName:m.ownerName||'',code:m.code||'',color:m.color||'',device:m.device,phoneModel:m.phoneModel||'',modelApprox:m.modelApprox||undefined,os:m.os||'',visits:m.visits||0,lastT:m.lastT||0,entryApps:m.entryApps||[]});
    // Target = named one if any (name follows target), else the earlier-seen.
    const target=a.ownerName?a:(b.ownerName?b:a);const from=target===a?b:a;
    probableDuplicates.push({a:slim(a),b:slim(b),from:slim(from),target:slim(target),clues:c.clues,score:c.score});

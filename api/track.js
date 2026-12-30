@@ -86,6 +86,87 @@ function osOf(ua,platform){
   return clean(platform,30)==='unknown'?'':clean(platform,30);
 }
 
+// ---- Best-effort model inference when the exact model is hidden ----
+// Exact model (UA / Client Hints) always wins. Inference is ONLY a
+// candidate list / family, always labelled «تقريبي» — never exact.
+// iPhone: Safari hides the model; logical screen size + DPR + iOS version
+// narrow it to the models sharing that display. Android in-app browsers:
+// WebGL GPU renderer -> chipset family, browser brand -> likely brand.
+const IPHONE_MODELS={
+ '320x568@2':[['iPhone SE (1st gen)',9,15],['iPhone 5s',7,12]],
+ '375x667@2':[['iPhone 8',11,16],['iPhone SE (2nd gen)',13,26],['iPhone SE (3rd gen)',15,26],['iPhone 7',10,15]],
+ '414x736@3':[['iPhone 8 Plus',11,16],['iPhone 7 Plus',10,15]],
+ '375x812@3':[['iPhone X',11,16],['iPhone XS',12,18],['iPhone 11 Pro',13,26]],
+ '414x896@2':[['iPhone XR',12,18],['iPhone 11',13,26]],
+ '414x896@3':[['iPhone XS Max',12,18],['iPhone 11 Pro Max',13,26]],
+ '360x780@3':[['iPhone 12 mini',14,26],['iPhone 13 mini',15,26]],
+ '390x844@3':[['iPhone 12',14,26],['iPhone 12 Pro',14,26],['iPhone 13',15,26],['iPhone 13 Pro',15,26],['iPhone 14',16,26]],
+ '393x852@3':[['iPhone 14 Pro',16,26],['iPhone 15',17,26],['iPhone 15 Pro',17,26],['iPhone 16',18,26]],
+ '428x926@3':[['iPhone 12 Pro Max',14,26],['iPhone 13 Pro Max',15,26],['iPhone 14 Plus',16,26]],
+ '430x932@3':[['iPhone 14 Pro Max',16,26],['iPhone 15 Plus',17,26],['iPhone 15 Pro Max',17,26],['iPhone 16 Plus',18,26]],
+ '402x874@3':[['iPhone 16 Pro',18,26],['iPhone 17',26,26],['iPhone 17 Pro',26,26]],
+ '440x956@3':[['iPhone 16 Pro Max',18,26],['iPhone 17 Pro Max',26,26]],
+};
+const GPU_FAMILY=[
+ [/adreno \(tm\) 830|adreno 830/i,'Snapdragon 8 Elite'],
+ [/adreno \(tm\) 750|adreno 750/i,'Snapdragon 8 Gen 3'],
+ [/adreno \(tm\) 740|adreno 740/i,'Snapdragon 8 Gen 2'],
+ [/adreno \(tm\) 730|adreno 730/i,'Snapdragon 8 Gen 1'],
+ [/adreno \(tm\) 725|adreno 725/i,'Snapdragon 7 Gen 3'],
+ [/adreno \(tm\) 710|adreno 710/i,'Snapdragon 7+ Gen 2'],
+ [/adreno \(tm\) 660|adreno 660/i,'Snapdragon 888'],
+ [/adreno \(tm\) 650|adreno 650/i,'Snapdragon 865'],
+ [/adreno \(tm\) 642|adreno 642/i,'Snapdragon 778G'],
+ [/adreno \(tm\) 619|adreno 619/i,'Snapdragon 695/750G'],
+ [/adreno \(tm\) 613|adreno 613/i,'Snapdragon 6 Gen 1 / 4 Gen 2'],
+ [/adreno \(tm\) 612|adreno 612/i,'Snapdragon 665/675'],
+ [/adreno \(tm\) 610|adreno 610/i,'Snapdragon 460/662'],
+ [/mali-g57/i,'Helio G85/G88/G95/G99'],
+ [/mali-g52/i,'Helio G70/G80/P65'],
+ [/mali-g76/i,'Helio G90T / Dimensity 800'],
+ [/mali-g77/i,'Dimensity 1000'],
+ [/mali-g78/i,'Dimensity 1200/900'],
+ [/mali-g68/i,'Helio G96'],
+ [/mali-g610/i,'Dimensity 8200'],
+ [/mali-g615/i,'Dimensity 8300'],
+ [/mali-g710/i,'Dimensity 8100/9000'],
+ [/mali-g720/i,'Dimensity 9200'],
+ [/mali-g925/i,'Dimensity 9400'],
+ [/xclipse 940/i,'Exynos 2400 (Galaxy S24)'],
+ [/xclipse 920/i,'Exynos 2200 (Galaxy S22)'],
+ [/mali-g78 mp14|mali-g78mp14/i,'Exynos 2100 (Galaxy S21)'],
+];
+function inferModel(b,ua,modelInfo,os){
+  const u=String(ua||''),fp=(b&&b.fp)||{};
+  const scr=String((b&&b.screen)||'');const sm=scr.match(/(\d+)x(\d+)/);
+  const w=sm?Math.min(+sm[1],+sm[2]):0,h=sm?Math.max(+sm[1],+sm[2]):0;
+  const dpr=Math.round((Number(fp.dpr)||0)*100)/100;
+  // iPhone: candidates by display, filtered by iOS version support range.
+  if(/iPhone/i.test(u)||modelInfo.raw==='iPhone'){
+    const iosM=String(os||'').match(/iOS (\d+)/);const ios=iosM?+iosM[1]:0;
+    const key=w+'x'+h+'@'+(dpr||3);
+    let cands=(IPHONE_MODELS[key]||[]).filter(c=>!ios||(ios>=c[1]&&ios<=c[2])).map(c=>c[0].replace('iPhone ',''));
+    if(!cands.length)cands=(IPHONE_MODELS[key]||[]).map(c=>c[0].replace('iPhone ',''));
+    if(cands.length)return {label:`iPhone غالبًا ${cands.slice(0,4).join(' أو ')} (تقريبي)`,brand:'Apple',approx:true};
+    return {label:modelInfo.model||'iPhone',brand:'Apple',approx:true};
+  }
+  if(/iPad/i.test(u)||modelInfo.raw==='iPad')return {label:modelInfo.model||'iPad',brand:'Apple',approx:true};
+  // Android with hidden model: GPU -> chipset family; browser -> brand.
+  const gpu=clean(fp.gpu,120);
+  let family='';for(const [re,name] of GPU_FAMILY){if(re.test(gpu)){family=name;break}}
+  let brand='';
+  if(/SamsungBrowser/i.test(u))brand='Samsung';
+  else if(/MiuiBrowser|XiaoMi/i.test(u))brand='Xiaomi';
+  else if(/HeyTapBrowser/i.test(u))brand='Oppo/Realme';
+  else if(/VivoBrowser/i.test(u))brand='vivo';
+  else if(/HuaweiBrowser|HBPC/i.test(u))brand='Huawei';
+  else if(/transsion|infinix|tecno/i.test(String(fp.brands||'')))brand='Infinix/Tecno';
+  if(brand&&family)return {label:`${brand} غالبًا بمعالج ${family} (تقريبي)`,brand,approx:true};
+  if(family)return {label:`تلفون أندرويد غالبًا بمعالج ${family} (تقريبي)`,brand:'',approx:true};
+  if(brand)return {label:`${brand} غالبًا (تقريبي)`,brand,approx:true};
+  return null;
+}
+
 function browserOf(ua){
   ua=String(ua||'');
   if(/FBAN|FBAV|FB_IAB/i.test(ua))return 'Facebook App';
@@ -397,9 +478,13 @@ export default async function handler(req,res){
  // Model sources, best first: Sec-CH-UA-Model header, client-sent hint/UA model, server UA parse.
  const hintModel=cleanModel(req.headers['sec-ch-ua-model']);
  const modelInfo=modelLabel(hintModel||b.model,req.headers['user-agent']);
- const phoneModel=device==='mobile'?(modelInfo.model||'تلفون (الموديل مش ظاهر)'):(modelInfo.model||'');
  const os=osOf(req.headers['user-agent'],b.platform);
- const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,phoneModel,phoneBrand:modelInfo.brand||undefined,os:os||undefined,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,visitor:(visitor&&visitor!=='unknown')?visitor:undefined,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
+ // Exact model wins; only when hidden (or generic iPhone) use inference.
+ const exactModel=(modelInfo.model&&modelInfo.raw!=='iPhone'&&modelInfo.raw!=='iPad')?modelInfo.model:'';
+ const inferred=(!exactModel&&device==='mobile')?inferModel(b,req.headers['user-agent'],modelInfo,os):null;
+ const phoneModel=device==='mobile'?(exactModel||(inferred?inferred.label:'تلفون (الموديل مش ظاهر)')):(modelInfo.model||'');
+ const modelApprox=Boolean(inferred&&!exactModel);
+ const ev={t:Date.now(),day,hour,type,label:clean(b.label,100),section:clean(b.section,50),referrer:clean(b.referrer,120),source,geo,browser,device,phoneModel,phoneBrand:modelInfo.brand||(inferred?inferred.brand:undefined)||undefined,modelApprox:modelApprox||undefined,os:os||undefined,lang:clean(b.lang,20),screen:clean(b.screen,20),utm:clean(b.utm,80),session,visitor:(visitor&&visitor!=='unknown')?visitor:undefined,kom:geoInfo.kom||undefined,kfs:geoInfo.kfs||undefined,komDistanceKm:geoInfo.komDistanceKm};
  let ident=(visitor&&visitor!=='unknown')?deviceIdentity(visitor):{code:'',color:''};
  if(ident.code){ev.deviceCode=ident.code;ev.deviceColor=ident.color}
  try{
@@ -436,7 +521,7 @@ export default async function handler(req,res){
   async function touchLive(section){
     if(!visitor||visitor==='unknown')return;
     let prev={};try{prev=JSON.parse(await hget('ehab:live',visitor)||'{}')}catch{prev={}}
-    const entry={t:Date.now(),visitor,code:ident.code,color:ident.color,device,phoneModel,os:os||'',browser,source,geo,
+    const entry={t:Date.now(),visitor,code:ident.code,color:ident.color,device,phoneModel,modelApprox:modelApprox||undefined,os:os||'',browser,source,geo,
       kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs),
       section:clean(section||prev.section||'',50)==='unknown'?'':clean(section||prev.section||'',50)};
     await hset('ehab:live',visitor,JSON.stringify(entry));
@@ -467,7 +552,7 @@ export default async function handler(req,res){
       ev.newVisitor=Boolean(isNew);
       await sadd('ehab:visitors:twetlink:day:'+day,visitor);
       let m={};try{m=JSON.parse(await hget('ehab:twetlinkDevices',visitor)||'{}')}catch{m={}}
-      m={code:ident.code,color:ident.color,device,phoneModel:phoneModel||m.phoneModel||'',
+      m={code:ident.code,color:ident.color,device,phoneModel:(modelApprox&&m.phoneModel&&!m.modelApprox)?m.phoneModel:(phoneModel||m.phoneModel||''),modelApprox:(modelApprox&&m.phoneModel&&!m.modelApprox)?undefined:(modelApprox||undefined),
         phoneBrand:modelInfo.brand||m.phoneBrand||'',os:os||m.os||'',browser,
         source:effSource,geo,kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs),
         fpSig:sig.eligible||sig.model?sig:(m.fpSig||undefined),screen:ev.screen,lang:ev.lang,
@@ -532,7 +617,7 @@ export default async function handler(req,res){
       let meta={};try{meta=JSON.parse(await hget('ehab:deviceMeta',visitor)||'{}')}catch{meta={}}
       const days=Array.isArray(meta.days)?meta.days:[];
       if(!days.includes(day))days.push(day);
-      meta={code:ident.code,color:ident.color,device,phoneModel:phoneModel||meta.phoneModel||'',phoneBrand:modelInfo.brand||meta.phoneBrand||'',os:os||meta.os||'',browser,visits:deviceVisits,days:days.slice(-60),
+      meta={code:ident.code,color:ident.color,device,phoneModel:(modelApprox&&meta.phoneModel&&!meta.modelApprox)?meta.phoneModel:(phoneModel||meta.phoneModel||''),modelApprox:(modelApprox&&meta.phoneModel&&!meta.modelApprox)?undefined:(modelApprox||undefined),phoneBrand:modelInfo.brand||meta.phoneBrand||'',os:os||meta.os||'',browser,visits:deviceVisits,days:days.slice(-60),
         firstDay:meta.firstDay||day,lastDay:day,lastT:Date.now(),source,geo,
         ownerName:meta.ownerName||undefined, // never wipe a saved owner name on re-entry
         twetFrom:Boolean(meta.twetFrom||source==='twet'),twetClicks:meta.twetClicks||0,
