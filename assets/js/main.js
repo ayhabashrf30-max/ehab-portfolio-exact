@@ -168,19 +168,22 @@
       return chip('phone', t('callMe'), num, telHref(num));
     }).join('') + chip('mail', ar ? 'الإيميل' : 'Email', p.email, 'mailto:' + p.email, 'chip--wide');
 
-    function payRow(label, value, href) {
+    function payRow(label, value, href, openDirect) {
+      var action = openDirect
+        ? '<a class="pay__copy" href="' + esc(href) + '" target="_blank" rel="noopener" aria-label="' +
+            esc(label + ' ' + value) + '"><span>' + (ar ? 'افتح' : 'Open') + ' ↗</span></a>'
+        : '<button class="pay__copy" type="button" data-copy="' + esc(value) + '" aria-label="' +
+            esc(t('copy') + ' ' + label + ' ' + value) + '">' + icon('copy') +
+            '<span>' + esc(t('copy')) + '</span></button>';
       return '<div class="pay__row">' +
         '<span class="pay__ico" aria-hidden="true">' + icon('wallet') + '</span>' +
         '<span class="pay__txt"><span class="pay__label">' + esc(label) + '</span>' +
         (href
-          ? '<a class="pay__value" href="' + esc(href) + '" dir="ltr" aria-label="' + esc(label + ' ' + value) + '">' + esc(value) + '</a>'
+          ? '<a class="pay__value" href="' + esc(href) + '"' + (openDirect ? ' target="_blank" rel="noopener"' : '') + ' dir="ltr" aria-label="' + esc(label + ' ' + value) + '">' + esc(value) + '</a>'
           : '<span class="pay__value" dir="ltr">' + esc(value) + '</span>') +
-        '</span>' +
-        '<button class="pay__copy" type="button" data-copy="' + esc(value) + '" aria-label="' +
-          esc(t('copy') + ' ' + label + ' ' + value) + '">' + icon('copy') +
-          '<span>' + esc(t('copy')) + '</span></button></div>';
+        '</span>' + action + '</div>';
     }
-    var payRows = payRow(t('instapayLabel') + ' · InstaPay', p.instapay, null) +
+    var payRows = payRow(t('instapayLabel') + ' · InstaPay', p.instapay, p.instapayLink, true) +
       (p.vodafoneCash || []).map(function (num) {
         return payRow(t('vodafoneLabel') + ' · Vodafone Cash', num, telHref(num));
       }).join('');

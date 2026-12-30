@@ -25,6 +25,7 @@ window.SITE = {
     phones: ['01091505674', '01024422021'],
     allLinks: 'https://twet.link/e7abashraf',
     instapay: 'ehab__ashraf',
+    instapayLink: 'https://ipn.eg/S/ehab__ashraf/instapay/6vGAnV',
     vodafoneCash: ['01024422021', '01091505674'],
     socials: [
       { label: 'Facebook',  href: 'https://facebook.com/ayhabashrfkshkt' },
