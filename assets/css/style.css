@@ -684,3 +684,118 @@ html[lang="ar"] .hero__name{
 .secret-stats p{margin:4px 0}
 .secret-stats button{position:absolute;top:8px;inset-inline-end:10px;background:none;border:0;color:inherit;cursor:pointer;font-size:15px}
 .secret-note{opacity:.65;font-size:12px}
+
+/* ------------------------------------------------- top contact/social strip */
+.hero__socials{
+  position:relative;z-index:2;display:flex;gap:10px;flex-wrap:wrap;
+  margin-top:16px;
+}
+.hero__soc{
+  width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
+  color:var(--bone);text-decoration:none;
+  background:rgba(10,36,49,.55);
+  box-shadow:inset 0 0 0 1px rgba(240,234,220,.28);
+  backdrop-filter:blur(10px) saturate(140%);
+  -webkit-backdrop-filter:blur(10px) saturate(140%);
+  transition:transform .35s var(--ease),background .3s;
+}
+.hero__soc svg{width:21px;height:21px}
+.hero__soc:hover{transform:translateY(-2px);background:rgba(10,36,49,.8)}
+.hero__soc--whatsapp{color:#4be07f}
+.hero__soc--facebook{color:#6aa8ff}
+.hero__soc--instagram{color:#ff8fb8}
+.hero__soc--tiktok{color:#7df3f0}
+.hero__soc--link{color:var(--violet-lt)}
+
+.reach{
+  padding:40px var(--gutter) 8px;
+  background:linear-gradient(180deg,#051622 0%,#0A2431 55%,#0E0820 100%);
+}
+.reach__inner{max-width:var(--max);margin:0 auto}
+.reach__title{
+  margin-top:12px;font-family:var(--display);font-weight:400;
+  font-size:clamp(28px,8vw,54px);line-height:1;letter-spacing:-.02em;
+}
+html[lang="ar"] .reach__title{font-size:clamp(25px,6.8vw,46px);line-height:1.25;font-weight:900}
+.chips{
+  margin-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:10px;
+}
+.chip{
+  display:flex;align-items:center;gap:11px;min-height:60px;
+  padding:10px 13px;border-radius:18px;text-decoration:none;color:var(--bone);
+  background:rgba(240,234,220,.045);
+  box-shadow:inset 0 0 0 1px var(--line);
+  transition:transform .35s var(--ease),background .3s,box-shadow .3s;
+  min-width:0;
+}
+.chip:hover{transform:translateY(-2px);background:rgba(240,234,220,.09)}
+.chip--wide{grid-column:1/-1}
+.chip__ico{
+  flex:0 0 auto;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;
+  background:rgba(240,234,220,.08);box-shadow:inset 0 0 0 1px var(--line);
+}
+.chip__ico svg{width:20px;height:20px}
+.chip--whatsapp .chip__ico{color:#4be07f;background:rgba(37,211,102,.13)}
+.chip--facebook .chip__ico{color:#6aa8ff;background:rgba(24,119,242,.15)}
+.chip--instagram .chip__ico{color:#ff8fb8;background:rgba(225,48,108,.14)}
+.chip--tiktok .chip__ico{color:#7df3f0;background:rgba(37,244,238,.1)}
+.chip--github .chip__ico{color:var(--bone)}
+.chip--linkedin .chip__ico{color:#5db4e8;background:rgba(10,102,194,.16)}
+.chip--link .chip__ico{color:var(--violet-lt);background:rgba(164,192,85,.13)}
+.chip--phone .chip__ico{color:var(--violet-lt)}
+.chip--mail .chip__ico{color:#f0c98a;background:rgba(240,201,138,.1)}
+.chip__txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.chip__label{font-size:14.5px;font-weight:600;line-height:1.25;white-space:nowrap}
+.chip__sub{
+  font-family:var(--mono);font-size:11px;color:var(--bone-dim);line-height:1.3;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;
+}
+html[dir="rtl"] .chip__sub{text-align:right}
+
+.pay{
+  margin-top:14px;padding:18px;border-radius:22px;
+  background:linear-gradient(150deg,rgba(164,192,85,.12),rgba(240,234,220,.04) 55%);
+  box-shadow:inset 0 0 0 1px var(--line);
+}
+.pay__head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pay__title{font-size:19px;font-weight:700}
+html[lang="ar"] .pay__title{font-family:var(--sans)}
+.pay__row{
+  display:flex;align-items:center;gap:11px;min-height:60px;
+  margin-top:10px;padding:9px 11px;border-radius:16px;
+  background:rgba(5,22,34,.45);box-shadow:inset 0 0 0 1px var(--line);
+}
+.pay__ico{
+  flex:0 0 auto;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;
+  color:#ff9d9d;background:rgba(230,0,0,.12);box-shadow:inset 0 0 0 1px var(--line);
+}
+.pay__ico svg{width:20px;height:20px}
+.pay__txt{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.pay__label{font-size:12px;color:var(--bone-dim);line-height:1.3}
+.pay__value{
+  font-family:var(--mono);font-size:15.5px;font-weight:600;color:var(--bone);
+  text-decoration:none;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-align:start;
+}
+html[dir="rtl"] .pay__value{text-align:right}
+a.pay__value{border-bottom:1px dotted var(--bone-faint);align-self:flex-start}
+.pay__copy{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;
+  min-height:44px;padding:0 15px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--line);background:rgba(240,234,220,.07);color:var(--bone);
+  font-size:13px;font-weight:600;transition:background .3s,transform .3s;
+}
+.pay__copy svg{width:15px;height:15px}
+.pay__copy:hover{background:rgba(240,234,220,.14)}
+.pay__copy:active{transform:scale(.97)}
+.pay__copy.is-copied{background:rgba(75,224,127,.18);border-color:rgba(75,224,127,.5);color:#8ff0ae}
+
+@media (min-width:760px){
+  .chips{grid-template-columns:repeat(3,1fr);gap:12px}
+  .chip--wide{grid-column:auto}
+  .pay{padding:22px}
+  .hero__socials{margin-top:18px}
+}
+@media (min-width:980px){
+  .chips{grid-template-columns:repeat(4,1fr)}
+}
