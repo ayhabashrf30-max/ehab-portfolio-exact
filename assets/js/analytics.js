@@ -12,10 +12,17 @@
  var isMobile=uaMobile||hintMobile||(touch&&smallScreen);
  // Bot/automation signals from the browser itself (server double-checks the UA):
  var botSuspect=!!navigator.webdriver||/bot|crawler|spider|headless|phantom|puppeteer|playwright|selenium|lighthouse|facebookexternalhit|preview/i.test(ua);
- var base={visitor:vid,session:sid,referrer:document.referrer?new URL(document.referrer).hostname:'direct',device:isMobile?'mobile':'desktop',lang:navigator.language,screen:screen.width+'x'+screen.height,utm:new URLSearchParams(location.search).get('utm_source')||''};
+ // Phone model: from UA (Android usually includes it) + Client Hints high-entropy values when Chrome allows.
+ // iPhone Safari hides the exact model, so it stays "iPhone" — server labels that honestly.
+ var uaModel='';var mm=ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build\/|\))/i);if(mm)uaModel=mm[1].trim();
+ if(!uaModel&&/iPhone/i.test(ua))uaModel='iPhone';if(!uaModel&&/iPad/i.test(ua))uaModel='iPad';
+ var base={visitor:vid,session:sid,referrer:document.referrer?new URL(document.referrer).hostname:'direct',device:isMobile?'mobile':'desktop',lang:navigator.language,screen:screen.width+'x'+screen.height,utm:new URLSearchParams(location.search).get('utm_source')||'',model:uaModel,platform:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||''};
+ // Ask Chrome for the real model (high-entropy hint); update base before later events, pageview may use UA model.
+ try{if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platform','platformVersion']).then(function(h){if(h&&h.model)base.model=h.model;if(h&&h.platform)base.platform=h.platform;if(h&&h.platformVersion)base.platformVersion=h.platformVersion}).catch(function(){})}}catch(e){}
  function send(type,extra){var body=JSON.stringify(Object.assign({},base,{type:type},extra||{}));if(navigator.sendBeacon)navigator.sendBeacon('/api/track',new Blob([body],{type:'application/json'}));else fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true}).catch(function(){})}
  if(botSuspect){send('pageview',{label:location.pathname,bot:true});return} // counted as excluded bot only, nothing else tracked
- send('pageview',{label:location.pathname});
+ var pvSent=false;function sendPV(){if(pvSent)return;pvSent=true;send('pageview',{label:location.pathname})}
+ try{if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues&&isMobile){navigator.userAgentData.getHighEntropyValues(['model','platform','platformVersion']).then(function(h){if(h&&h.model)base.model=h.model;if(h&&h.platform)base.platform=h.platform;if(h&&h.platformVersion)base.platformVersion=h.platformVersion;sendPV()}).catch(sendPV);setTimeout(sendPV,350)}else sendPV()}catch(e){sendPV()}
 
  // Clicks: label (top button) + which project + WhatsApp flag
  var PROJECTS=[['doktorna-kfs','Doktorna KFS'],['sayed-sara','Sayed & Sara'],['azkar','Azkar'],['elgabha','National Front Party'],['zakat','Zakat El-Komtaweel'],['vitala','Vitala'],['ehab-services','Ehab Services'],['ehab-ashraf-profile','Personal Profile']];
