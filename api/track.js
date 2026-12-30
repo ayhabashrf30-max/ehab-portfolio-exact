@@ -179,6 +179,69 @@ function botReason(ua,body){
   return null; // real person
 }
 
+// ---- Disguised social-preview crawlers (heuristic scoring) ----
+// Meta's link-preview fetchers sometimes arrive dressed as a real iPhone
+// (Safari UA, JS executed, sendBeacon fired) from US datacenter cities
+// (Fort Worth TX, Springfield NE, ...) at link-share/deploy moments, so the
+// UA rules above miss them. No single signal is proof — a real person abroad
+// shares several — so we SCORE weak signals and exclude only when many
+// combine. Egypt traffic is never scored (Ehab's real audience), and a
+// foreign visitor with a full, self-consistent fingerprint stays counted:
+// foreign(+2) + social-preview pattern(+2) + twet-visit(+1) = 5 < 7.
+// Missing/inconsistent fingerprint signals are what push a crawler over.
+// Entry events only (pageview / twet-visit); excluded hits bump the same
+// «excluded bots» counter and touch no human stat. History is untouched.
+const SOCIAL_SOURCES=new Set(['facebook','instagram','whatsapp','telegram','x','linkedin']);
+// A real in-app click carries the app's own UA (FBAN/FBAV, Instagram, ...);
+// a preview fetch claims the social source but shows a plain browser.
+const IN_APP_BROWSER={facebook:'Facebook App',instagram:'Instagram App',tiktok:'TikTok App'};
+// Cities hosting Meta datacenters seen in preview traffic (weak signal only:
+// real people live in Fort Worth too — never enough on its own).
+const META_DC_CITIES=new Set(['fort worth','springfield','prineville','forest city','altoona','los lunas','eagle mountain','huntsville','covington','rosemount','temple','kuna','clonee','odense','lulea','luleå','sarpy','papillion','gallatin','new albion','aiken','cheyenne','richland parish','holly ridge']);
+// Expected timezone prefix per country (only countries we can judge safely).
+const TZ_PREFIX={US:['America/','Pacific/Honolulu'],EG:['Africa/Cairo'],SA:['Asia/Riyadh'],AE:['Asia/Dubai'],KW:['Asia/Kuwait'],QA:['Asia/Qatar'],GB:['Europe/London'],DE:['Europe/Berlin'],FR:['Europe/Paris'],IT:['Europe/Rome'],ES:['Europe/Madrid'],NL:['Europe/Amsterdam'],CA:['America/'],AU:['Australia/'],IN:['Asia/Kolkata','Asia/Calcutta'],PK:['Asia/Karachi'],TR:['Europe/Istanbul','Asia/Istanbul']};
+// iPhone CSS screen sizes (portrait w x h); Safari reports CSS pixels.
+const IPHONE_SCREENS=new Set(['320x568','375x667','414x736','375x812','414x896','360x780','390x844','428x926','393x852','430x932','402x874','440x956','412x892','420x912']);
+function previewHeuristic(ctx){
+  const {type,geoInfo,source,browser,device,ua,body,visitor,headers}=ctx;
+  if(type!=='pageview'&&type!=='twet-visit')return null;
+  const country=String(geoInfo.country||'').toUpperCase();
+  if(!country||country==='UNKNOWN'||country==='EG')return null; // Egypt / unknown geo: never scored
+  const fp=(body&&typeof body.fp==='object'&&body.fp)?body.fp:{};
+  const num=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:0};
+  let score=2;const why=['بره مصر ('+country+')'];
+  const src={ig:'instagram',fb:'facebook',wa:'whatsapp'}[source]||source;
+  // Social-preview pattern: claims a social source, plain browser UA.
+  if(SOCIAL_SOURCES.has(src)&&IN_APP_BROWSER[src]!==browser){score+=2;why.push('مصدر سوشيال من غير تطبيقها')}
+  else if(type==='twet-visit'&&source==='direct'){score+=1;why.push('دخول مباشر على لينك التتبع')}
+  if(type==='twet-visit'){score+=1;why.push('زيارة لينك تتبع واحدة من غير تفاعل')}
+  // Missing fingerprint signals (deviceMemory excluded: Safari never sends it).
+  const dims=String(body.screen||'').match(/(\d{2,5})x(\d{2,5})/);
+  const screen=dims?[Math.min(+dims[1],+dims[2]),Math.max(+dims[1],+dims[2])].join('x'):'';
+  const tz=String(fp.tz||'').trim();
+  const missing=[!num(fp.cores),!num(fp.touch),!tz,!num(fp.dpr),!num(fp.colorDepth),!screen].filter(Boolean).length;
+  if(missing>=3){score+=2;why.push('بصمة جهاز ناقصة ('+missing+' إشارات)')}
+  else if(missing===2){score+=1;why.push('بصمة جهاز ناقصة جزئيًا')}
+  if(device==='mobile'&&!num(fp.touch)){score+=1;why.push('موبايل من غير لمس')} // phone UA, zero touch points = emulator/crawler
+  // Timezone inconsistent with the geo country (datacenter clock).
+  const prefixes=TZ_PREFIX[country];
+  if(tz&&prefixes&&!prefixes.some(p=>tz.startsWith(p))){score+=2;why.push('منطقة زمنية مش ماشية مع البلد ('+tz+')')}
+  else if(/^(UTC|Etc\/UTC|GMT)$/i.test(tz)){score+=1;why.push('منطقة زمنية UTC')}
+  // iPhone UA but a screen no iPhone has.
+  if(/iPhone/i.test(ua||'')&&screen&&!IPHONE_SCREENS.has(screen)){score+=2;why.push('شاشة مش شاشة آيفون ('+screen+')')}
+  // Known Meta datacenter city (+1 only: a real Fort Worth resident with a
+  // full fingerprint clicking from Facebook must stay under the threshold).
+  const city=String(geoInfo.city||'').toLowerCase().trim();
+  if(city&&META_DC_CITIES.has(city)){score+=1;why.push('مدينة داتا سنتر ('+geoInfo.city+')')}
+  // Real clients always persist/send a visitor id and Accept-Language.
+  if(!visitor||visitor==='unknown'){score+=2;why.push('من غير معرّف جهاز')}
+  if(!String(headers['accept-language']||'').trim()){score+=1;why.push('من غير لغة متصفح')}
+  const lang=String(body.lang||'').trim().toLowerCase();
+  if(!lang||lang==='en'){score+=1;why.push('لغة عامة/ناقصة')}
+  const threshold=type==='twet-visit'?7:6;
+  return score>=threshold?{score,why}:null;
+}
+
 
 // Per-device identity: every device gets a stable short code + its own colour
 // (deterministic from its random visitor id, so the same device always shows
@@ -340,10 +403,17 @@ export default async function handler(req,res){
  let ident=(visitor&&visitor!=='unknown')?deviceIdentity(visitor):{code:'',color:''};
  if(ident.code){ev.deviceCode=ident.code;ev.deviceColor=ident.color}
  try{
-  const bot=botReason(req.headers['user-agent'],b);
+  let bot=botReason(req.headers['user-agent'],b);
+  if(!bot){
+    // Disguised preview crawler? Scored heuristic (foreign + social-preview
+    // pattern + missing/inconsistent fingerprint); Egypt never scored.
+    const preview=previewHeuristic({type,geoInfo,source,browser,device,ua:req.headers['user-agent'],body:b,visitor,headers:req.headers});
+    if(preview)bot='معاينة رابط متنكرة (فحص سوشيال)';
+  }
   if(bot){
     // Excluded from ALL human numbers/alerts/events; counted separately only.
-    if(type==='pageview'){
+    // Entry events bump the counter (pageview + twet-visit alike).
+    if(type==='pageview'||type==='twet-visit'){
       await hincr('ehab:bots','total');
       await hincr('ehab:bots:day',day);
       await hincr('ehab:bots:reason',bot);
