@@ -222,7 +222,7 @@ function twetHtml(d,match){const list=(d.twetDevices||[]).filter(m=>match(m.owne
   .map(([k,v])=>`<tr><td>${esc(ar(k))}</td><td><b>${v}</b>${delta('twetLinkSources.'+k)}</td></tr>`).join('');
  return `<div class="card"><h2>🔗 تويت لينك</h2>
  <div class="card"><h2>👀 لينك التتبع بتاعك</h2>
- <p><small>اللينك اللي تحطه في البايو: <b dir="ltr">ehab-portfolio-exact.vercel.app/e7abashraf</b> — اللي يدخل منه بيتحول على تويت لينك بتاعك على طول، وبيتسجل هنا. العدّ ده لوحده ومش بيزود زوار البروتفوليو.</small></p>
+ <p><small>اللينك اللي تحطه في البايو: <b dir="ltr">e7abashraf.vercel.app</b> — اللي يدخل منه بيتحول على تويت لينك بتاعك على طول، وبيتسجل هنا. العدّ ده لوحده ومش بيزود زوار البروتفوليو.</small></p>
  <div class="grid">
  <div class="card"><div class="num">${d.twetLinkVisitors||0}</div>زوار دخلوا لينك التتبع${delta('twetLinkVisitors')}<small>${d.twetLinkVisits||0}${deltaInline('twetLinkVisits')} دخلة إجمالي • النهاردة ${d.twetLinkVisitorsToday||0}${deltaInline('twetLinkVisitorsToday')} زائر (${d.twetLinkVisitsToday||0}${deltaInline('twetLinkVisitsToday')} دخلة)</small></div>
  <div class="card"><h2>دخلوا لينك التتبع منين؟</h2>${srcRows?`<table>${srcRows}</table>`:'<p>لسه مفيش</p>'}</div></div>
