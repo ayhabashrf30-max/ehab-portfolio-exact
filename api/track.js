@@ -103,9 +103,11 @@ function browserOf(ua){
 // Where did they come from? UTM wins, else classify the referrer host.
 function sourceOf(referrer,utm){
   const u=String(utm||'').toLowerCase();
+  if(u==='twet'||u==='twet.link'||u==='twetlink')return 'twet';
   if(u)return clean(u,40);
   const r=String(referrer||'').toLowerCase();
   if(!r||r==='direct'||r==='unknown')return 'direct';
+  if(r.includes('twet.link')||r==='twet')return 'twet';
   if(r.includes('whatsapp')||r.includes('wa.me'))return 'whatsapp';
   if(r.includes('facebook')||r.includes('fb.'))return 'facebook';
   if(r.includes('instagram'))return 'instagram';
@@ -260,6 +262,7 @@ export default async function handler(req,res){
     await hincr('ehab:devices:day:'+day,device); // phone vs laptop daily
     await hincr('ehab:landing',ev.label||'/'); // landing page/path
     if(source==='qr'&&visitor&&visitor!=='unknown')await sadd('ehab:visitors:qr',visitor); // QR visitors
+    if(source==='twet'&&visitor&&visitor!=='unknown')await sadd('ehab:visitors:twet',visitor); // came FROM twet.link
     await hincr('ehab:langs',ev.lang);
     await hincr('ehab:browsers',browser);
     if(phoneModel){await hincr('ehab:models',phoneModel);
@@ -299,6 +302,9 @@ export default async function handler(req,res){
       if(!days.includes(day))days.push(day);
       meta={code:ident.code,color:ident.color,device,phoneModel:phoneModel||meta.phoneModel||'',phoneBrand:modelInfo.brand||meta.phoneBrand||'',os:os||meta.os||'',browser,visits:deviceVisits,days:days.slice(-60),
         firstDay:meta.firstDay||day,lastDay:day,lastT:Date.now(),source,geo,
+        ownerName:meta.ownerName||undefined, // never wipe a saved owner name on re-entry
+        twetFrom:Boolean(meta.twetFrom||source==='twet'),twetClicks:meta.twetClicks||0,
+        lastTwetT:source==='twet'?Date.now():(meta.lastTwetT||undefined),
         kom:Boolean(geoInfo.kom),kfs:Boolean(geoInfo.kfs)};
       await hset('ehab:deviceMeta',visitor,JSON.stringify(meta));
       ev.deviceVisits=deviceVisits;ev.deviceDays=days.length;
@@ -312,6 +318,17 @@ export default async function handler(req,res){
     const project=clean(b.project,60);
     if(project&&project!=='unknown'){ev.project=project;await hincr('ehab:projects',project);await hincr('ehab:projects:day:'+day,project)}
     if(b.contact&&visitor&&visitor!=='unknown')await sadd('ehab:visitors:contact',visitor); // conversion: any contact click
+    const isTwet=Boolean(b.twet)||/twet\.link/i.test(String(b.href||''))||/twet/i.test(ev.label);
+    if(isTwet){
+      ev.twet=true;
+      await hincr('ehab:totals','twetClicks');
+      await hincr('ehab:twetday',day);
+      if(visitor&&visitor!=='unknown'){
+        await sadd('ehab:visitors:twetclick',visitor);
+        let m={};try{m=JSON.parse(await hget('ehab:deviceMeta',visitor)||'{}')}catch{m={}}
+        if(m&&m.code){m.twetClicks=(m.twetClicks||0)+1;m.lastTwetT=Date.now();await hset('ehab:deviceMeta',visitor,JSON.stringify(m))}
+      }
+    }
     if(b.whatsapp){
       ev.whatsapp=true;
       await hincr('ehab:totals','whatsappClicks');

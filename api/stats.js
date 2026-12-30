@@ -1,4 +1,4 @@
-import {hgetall,recent,persistent,scard,sunioncard,cairoNow,shiftDay,hgetallRaw,hset,hdel,clean} from './_store.js';
+import {hgetall,recent,persistent,scard,sunioncard,cairoNow,shiftDay,hgetallRaw,hset,hdel,hget,clean} from './_store.js';
 import crypto from 'crypto';
 function ok(given){const want=process.env.STATS_PASSWORD;if(!want||!given)return false;const a=Buffer.from(given),b=Buffer.from(want);return a.length===b.length&&crypto.timingSafeEqual(a,b)}
 function topOf(o){const e=Object.entries(o||{}).sort((a,b)=>b[1]-a[1]);return e.length?{name:e[0][0],count:e[0][1]}:null}
@@ -17,6 +17,14 @@ export default async function handler(req,res){
    if(!visitor||visitor==='unknown')return res.status(400).json({error:'bad visitor'});
    const name=String(b.name||'').replace(/[<>"'\\]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
    if(name)await hset('ehab:deviceNames',visitor,name);else await hdel('ehab:deviceNames',visitor);
+   // Redundant copy inside deviceMeta: the device list then shows the name
+   // even if the names hash read ever lags/fails (Ehab reported names not
+   // sticking for some devices). track.js preserves ownerName on re-entry.
+   try{
+     const metaRaw=await hget('ehab:deviceMeta',visitor);
+     if(metaRaw){const meta=JSON.parse(metaRaw);if(name)meta.ownerName=name;else delete meta.ownerName;
+       await hset('ehab:deviceMeta',visitor,JSON.stringify(meta));}
+   }catch(e){/* names hash above is the primary store */}
    res.setHeader('Cache-Control','no-store');
    return res.json({ok:true,visitor,name});
  }
@@ -63,21 +71,29 @@ export default async function handler(req,res){
 
  const [deviceMetaRaw,deviceNames,liveRaw]=await Promise.all([hgetallRaw('ehab:deviceMeta'),hgetallRaw('ehab:deviceNames'),hgetallRaw('ehab:live')]);
  const nameOf=id=>(id&&deviceNames[id])?String(deviceNames[id]):'';
- const deviceList=Object.entries(deviceMetaRaw).map(([id,v])=>{try{return {...JSON.parse(v),id,ownerName:nameOf(id)}}catch{return null}}).filter(Boolean)
+ const deviceList=Object.entries(deviceMetaRaw).map(([id,v])=>{try{const m=JSON.parse(v);return {...m,id,ownerName:nameOf(id)||m.ownerName||''}}catch{return null}}).filter(Boolean)
    .map(m=>({...m,repeat:(m.visits||0)>1,returnedAnotherDay:(m.days||[]).length>1,
      visitedToday:(m.days||[]).includes(today),visitedYesterday:(m.days||[]).includes(yesterday)}))
-   .sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,60);
+   .sort((a,b)=>(b.lastT||0)-(a.lastT||0)).slice(0,200);
+ // Twet.link: devices that arrived from it and/or clicked to it from here.
+ const twetDevices=deviceList.filter(m=>m.twetFrom||(m.twetClicks||0)>0)
+   .map(m=>({id:m.id,ownerName:m.ownerName,code:m.code,color:m.color,device:m.device,phoneModel:m.phoneModel,os:m.os,
+     twetFrom:Boolean(m.twetFrom),twetClicks:m.twetClicks||0,visits:m.visits||0,lastT:m.lastT||0,lastTwetT:m.lastTwetT||0,source:m.source,geo:m.geo}))
+   .sort((a,b)=>(b.lastTwetT||b.lastT||0)-(a.lastTwetT||a.lastT||0)).slice(0,60);
+ const [twetVisitors,twetClickVisitors]=await Promise.all([scard('ehab:visitors:twet'),scard('ehab:visitors:twetclick')]);
  const repeatDevices=deviceList.filter(m=>m.repeat).length;
  const returnedAnotherDayDevices=deviceList.filter(m=>m.returnedAnotherDay).length;
  const regionVisitors={};
  await Promise.all(Object.keys(regions).map(async r=>{regionVisitors[r]=await scard('ehab:visitors:region:'+r)}));
  const modelVisitors={};
  await Promise.all(Object.keys(models).map(async m=>{modelVisitors[m]=await scard('ehab:visitors:model:'+m)}));
- const namedEvents=(events||[]).map(e=>({...e,ownerName:nameOf(e.visitor)}));
+ const metaName={};deviceList.forEach(m=>{if(m.ownerName)metaName[m.id]=m.ownerName});
+ const anyName=id=>nameOf(id)||metaName[id]||'';
+ const namedEvents=(events||[]).map(e=>({...e,ownerName:anyName(e.visitor)}));
  // Live now: heartbeat/pageview within last 60s. Prune stale entries so the
  // hash does not grow forever. Bots never reach ehab:live (filtered in track).
  const nowMs=Date.now();
- const liveAll=Object.entries(liveRaw).map(([id,v])=>{try{return {...JSON.parse(v),visitor:id,ownerName:nameOf(id)}}catch{return null}}).filter(Boolean);
+ const liveAll=Object.entries(liveRaw).map(([id,v])=>{try{return {...JSON.parse(v),visitor:id,ownerName:anyName(id)}}catch{return null}}).filter(Boolean);
  const liveNow=liveAll.filter(x=>nowMs-(x.t||0)<=60000)
    .map(x=>({...x,secondsAgo:Math.max(0,Math.round((nowMs-x.t)/1000))}))
    .sort((a,b)=>(b.t||0)-(a.t||0));
@@ -110,6 +126,7 @@ export default async function handler(req,res){
    kfsVisitors,kfsVisits:places.kfsVisits||0,kfsVisitorsToday,kfsVisitsToday:placesToday.kfsVisits||0,
    kfsPct:uniqueVisitors?Math.round(kfsVisitors/uniqueVisitors*100):0,
    deviceList,repeatDevices,returnedAnotherDayDevices,
+   twetVisitors,twetVisits:sources.twet||0,twetClicks:totals.twetClicks||0,twetClickVisitors,twetDevices,
    week,alertsConfigured:Boolean(process.env.ALERT_WEBHOOK_URL),
    generatedAt:new Date().toISOString(),
  });
